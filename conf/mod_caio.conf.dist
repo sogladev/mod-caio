@@ -1,0 +1,54 @@
+[worldserver]
+
+########################################
+# CAIO configuration
+########################################
+#
+#    CAIO.Prefix
+#        Description: Message prefix used by the AIO wire protocol.
+#        Default:     "AIO"
+#
+#    CAIO.ClientScriptPath
+#        Description: Path where server-side client addon files are loaded from.
+#                     If CAIO_ENABLE_LUASRCDIET is enabled in CMake, this should
+#                     point to CAIO_LUASRCDIET_OUTPUT_DIR.
+#        Default:     "caio_client_scripts"
+#
+#    CAIO.MaxParts
+#        Description: Maximum number of long-message parts accepted from client.
+#        Default:     4
+#
+#    CAIO.InitTimeoutMs
+#        Description: Cooldown between accepted AIO Init calls per player.
+#        Default:     5000
+#
+#    CAIO.BufferTimeoutMs
+#        Description: Time after which unfinished multipart buffers are discarded.
+#        Default:     30000
+#
+#    CAIO.ErrorTimeoutMs
+#        Description: Cooldown for processing repeated AIO Error callbacks.
+#        Default:     5000
+#
+#    CAIO.MaxCacheSize
+#        Description: Maximum number of addon cache entries accepted per init.
+#        Default:     1000
+#
+#    CAIO.Obfuscate
+#        Description: Obfuscate addon content before sending to client (not implemented yet).
+#        Default:     0
+#
+#    CAIO.Compress
+#        Description: Compress addon content before sending to client (not implemented yet).
+#        Default:     0
+#
+
+CAIO.Prefix = "CAIO"
+CAIO.ClientScriptPath = "caio_client_scripts"
+CAIO.MaxParts = 4
+CAIO.InitTimeoutMs = 5000
+CAIO.BufferTimeoutMs = 30000
+CAIO.ErrorTimeoutMs = 5000
+CAIO.MaxCacheSize = 1000
+CAIO.Obfuscate = 0
+CAIO.Compress = 0

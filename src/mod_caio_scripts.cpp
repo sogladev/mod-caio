@@ -1,0 +1,200 @@
+#include "WorldScript.h"
+#include "mod_caio.h"
+
+class CaioWorldScript : public WorldScript
+{
+public:
+    CaioWorldScript() : WorldScript("caio_worldscript", {WORLDHOOK_ON_AFTER_CONFIG_LOAD}) { }
+
+    void OnAfterConfigLoad(bool /*reload*/) override
+    {
+        sCaioService.ReloadFromConfig();
+    }
+};
+
+class CaioPlayerScript : public PlayerScript
+{
+public:
+    CaioPlayerScript() :
+        PlayerScript("caio_playerscript", {
+                                              PLAYERHOOK_CAN_PLAYER_USE_PRIVATE_CHAT,
+                                              PLAYERHOOK_ON_UPDATE,
+                                              PLAYERHOOK_ON_LOGOUT,
+                                          })
+    { }
+
+    bool OnPlayerCanUseChat(Player* player, uint32 type, uint32 language, std::string& msg, Player* receiver) override
+    {
+        if (language != LANG_ADDON)
+            return true;
+
+        bool handled = sCaioService.HandleAddonMessage(player, type, msg, receiver);
+        return !handled;
+    }
+
+    void OnPlayerUpdate(Player* player, uint32 diff) override
+    {
+        sCaioService.OnPlayerUpdate(player, diff);
+    }
+
+    void OnPlayerLogout(Player* player) override
+    {
+        sCaioService.OnLogout(player);
+    }
+};
+
+class CaioCommandScript : public CommandScript
+{
+public:
+    CaioCommandScript() : CommandScript("caio_commandscript") { }
+
+    [[nodiscard]] ChatCommandTable GetCommands() const override
+    {
+        static ChatCommandTable caioCommandTable = {
+            {"version",        HandleVersion,        SEC_GAMEMASTER, Console::No},
+            {"send",           HandleSend,           SEC_GAMEMASTER, Console::No},
+            {"sendall",        HandleSendAll,        SEC_GAMEMASTER, Console::No},
+            {"forcereload",    HandleForceReload,    SEC_GAMEMASTER, Console::No},
+            {"forcereset",     HandleForceReset,     SEC_GAMEMASTER, Console::No},
+            {"forcereloadall", HandleForceReloadAll, SEC_GAMEMASTER, Console::No},
+            {"forceresetall",  HandleForceResetAll,  SEC_GAMEMASTER, Console::No},
+            {"reload",         HandleReloadAddons,   SEC_GAMEMASTER, Console::No},
+            {"reloadaddons",   HandleReloadAddons,   SEC_GAMEMASTER, Console::No},
+            {"addaddon",       HandleAddAddon,       SEC_GAMEMASTER, Console::No},
+            {"removeaddon",    HandleRemoveAddon,    SEC_GAMEMASTER, Console::No},
+        };
+
+        static ChatCommandTable commandTable = {
+            {"caio", caioCommandTable}
+        };
+
+        return commandTable;
+    }
+
+    static bool HandleVersion(ChatHandler* handler)
+    {
+        handler->PSendSysMessage("CAIO version {:.2f}", CAIO_VERSION);
+        return true;
+    }
+
+    static bool HandleSend(ChatHandler* handler, Optional<PlayerIdentifier> player, Tail message)
+    {
+        if (!player)
+            player = PlayerIdentifier::FromTargetOrSelf(handler);
+
+        if (!player || !player->IsConnected())
+            return false;
+
+        std::string payload = std::string(message);
+        if (payload.empty())
+            return false;
+
+        sCaioService.SendSimple(player->GetConnectedPlayer(), payload);
+        handler->PSendSysMessage("CAIO message sent to {}.", player->GetName());
+        return true;
+    }
+
+    static bool HandleSendAll(ChatHandler* handler, Tail message)
+    {
+        std::string payload = std::string(message);
+        if (payload.empty())
+            return false;
+
+        sWorldSessionMgr->DoForAllOnlinePlayers([&payload](Player* player) { sCaioService.SendSimple(player, payload); });
+
+        handler->SendSysMessage("CAIO message sent to all online players.");
+        return true;
+    }
+
+    static bool HandleForceReload(ChatHandler* handler, Optional<PlayerIdentifier> player)
+    {
+        if (!player)
+            player = PlayerIdentifier::FromTargetOrSelf(handler);
+
+        if (!player || !player->IsConnected())
+            return false;
+
+        sCaioService.ForceReload(player->GetConnectedPlayer());
+        handler->PSendSysMessage("CAIO force reload sent to {}.", player->GetName());
+        return true;
+    }
+
+    static bool HandleForceReset(ChatHandler* handler, Optional<PlayerIdentifier> player)
+    {
+        if (!player)
+            player = PlayerIdentifier::FromTargetOrSelf(handler);
+
+        if (!player || !player->IsConnected())
+            return false;
+
+        sCaioService.ForceReset(player->GetConnectedPlayer());
+        handler->PSendSysMessage("CAIO force reset sent to {}.", player->GetName());
+        return true;
+    }
+
+    static bool HandleForceReloadAll(ChatHandler* handler)
+    {
+        sCaioService.ForceReloadAll(SEC_PLAYER);
+        handler->SendSysMessage("CAIO force reload sent to all players.");
+        return true;
+    }
+
+    static bool HandleForceResetAll(ChatHandler* handler)
+    {
+        sCaioService.ForceResetAll(SEC_PLAYER);
+        handler->SendSysMessage("CAIO force reset sent to all players.");
+        return true;
+    }
+
+    static bool HandleReloadAddons(ChatHandler* handler)
+    {
+        if (!sCaioService.ReloadAddons())
+        {
+            handler->SendSysMessage("CAIO addon reload failed.");
+            return true;
+        }
+
+        sCaioService.ForceReloadAll(SEC_PLAYER);
+        handler->SendSysMessage("CAIO addons reloaded.");
+        return true;
+    }
+
+    static bool HandleAddAddon(ChatHandler* handler, std::string const& addonName, std::string const& addonFile)
+    {
+        if (addonName.empty() || addonFile.empty())
+            return false;
+
+        if (!sCaioService.AddAddon(addonName, addonFile, SEC_PLAYER))
+        {
+            handler->PSendSysMessage("Unable to add CAIO addon '{}'.", addonName);
+            return true;
+        }
+
+        sCaioService.ForceReloadAll(SEC_PLAYER);
+        handler->PSendSysMessage("CAIO addon '{}' added.", addonName);
+        return true;
+    }
+
+    static bool HandleRemoveAddon(ChatHandler* handler, std::string const& addonName)
+    {
+        if (addonName.empty())
+            return false;
+
+        if (!sCaioService.RemoveAddon(addonName))
+        {
+            handler->PSendSysMessage("Unable to remove CAIO addon '{}'.", addonName);
+            return true;
+        }
+
+        sCaioService.ForceReloadAll(SEC_PLAYER);
+        handler->PSendSysMessage("CAIO addon '{}' removed.", addonName);
+        return true;
+    }
+};
+
+void mod_caio_scripts()
+{
+    new CaioPlayerScript();
+    new CaioWorldScript();
+    new CaioCommandScript();
+}
