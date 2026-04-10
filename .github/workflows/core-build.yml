@@ -4,10 +4,14 @@ on:
     branches:
       - 'master'
       - 'main'
+    paths:
+      - 'src/**'
   pull_request:
     branches:
       - 'master'
       - 'main'
+    paths:
+      - 'src/**'
   workflow_dispatch:
 
 jobs:
