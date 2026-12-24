@@ -4,7 +4,7 @@ function Queue.__index(que, key)
 end
 
 function NewQueue()
-    local t = {first = 0, last = -1}
+    local t = { first = 0, last = -1 }
     setmetatable(t, Queue)
     return t
 end
@@ -25,18 +25,22 @@ end
 
 function Queue.popleft(que)
     local first = que.first
-    if first > que.last then error("que is empty") end
+    if first > que.last then
+        error('que is empty')
+    end
     local value = que[first]
-    que[first] = nil        -- to allow garbage collection
+    que[first] = nil -- to allow garbage collection
     que.first = first + 1
     return value
 end
 
 function Queue.popright(que)
     local last = que.last
-    if que.first > last then error("que is empty") end
+    if que.first > last then
+        error('que is empty')
+    end
     local value = que[last]
-    que[last] = nil         -- to allow garbage collection
+    que[last] = nil -- to allow garbage collection
     que.last = last - 1
     return value
 end

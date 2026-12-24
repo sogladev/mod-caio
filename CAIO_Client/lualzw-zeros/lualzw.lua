@@ -38,46 +38,46 @@ end
 
 local function dictAddA(str, dict, a, b)
     if a >= 256 then
-        a, b = 1, b+1
+        a, b = 1, b + 1
         if b >= 256 then
             dict = {}
             b = 2
         end
     end
-    dict[str] = char(a,b)
-    a = a+1
+    dict[str] = char(a, b)
+    a = a + 1
     return dict, a, b
 end
 
 local function compress(input)
-    if type(input) ~= "string" then
-        return nil, "string expected, got "..type(input)
+    if type(input) ~= 'string' then
+        return nil, 'string expected, got ' .. type(input)
     end
     local len = #input
     if len <= 1 then
-        return "u"..input
+        return 'u' .. input
     end
 
     local dict = {}
     local a, b = 1, 2
 
-    local result = {"c"}
+    local result = { 'c' }
     local resultlen = 1
     local n = 2
-    local word = ""
+    local word = ''
     for i = 1, len do
         local c = sub(input, i, i)
-        local wc = word..c
+        local wc = word .. c
         if not (basedictcompress[wc] or dict[wc]) then
             local write = basedictcompress[word] or dict[word]
             if not write then
-                return nil, "algorithm error, could not fetch word"
+                return nil, 'algorithm error, could not fetch word'
             end
             result[n] = write
             resultlen = resultlen + #write
-            n = n+1
-            if  len <= resultlen then
-                return "u"..input
+            n = n + 1
+            if len <= resultlen then
+                return 'u' .. input
             end
             dict, a, b = dictAddA(wc, dict, a, b)
             word = c
@@ -86,47 +86,47 @@ local function compress(input)
         end
     end
     result[n] = basedictcompress[word] or dict[word]
-    resultlen = resultlen+#result[n]
-    n = n+1
-    if  len <= resultlen then
-        return "u"..input
+    resultlen = resultlen + #result[n]
+    n = n + 1
+    if len <= resultlen then
+        return 'u' .. input
     end
     return tconcat(result)
 end
 
 local function dictAddB(str, dict, a, b)
     if a >= 256 then
-        a, b = 1, b+1
+        a, b = 1, b + 1
         if b >= 256 then
             dict = {}
             b = 2
         end
     end
-    dict[char(a,b)] = str
-    a = a+1
+    dict[char(a, b)] = str
+    a = a + 1
     return dict, a, b
 end
 
 local function decompress(input)
-    if type(input) ~= "string" then
-        return nil, "string expected, got "..type(input)
+    if type(input) ~= 'string' then
+        return nil, 'string expected, got ' .. type(input)
     end
 
     if #input < 1 then
-        return nil, "invalid input - not a compressed string"
+        return nil, 'invalid input - not a compressed string'
     end
 
     local control = sub(input, 1, 1)
-    if control == "u" then
+    if control == 'u' then
         return sub(input, 2)
-    elseif control ~= "c" then
-        return nil, "invalid input - not a compressed string"
+    elseif control ~= 'c' then
+        return nil, 'invalid input - not a compressed string'
     end
     input = sub(input, 2)
     local len = #input
 
     if len < 2 then
-        return nil, "invalid input - not a compressed string"
+        return nil, 'invalid input - not a compressed string'
     end
 
     local dict = {}
@@ -136,22 +136,22 @@ local function decompress(input)
     local n = 1
     local last = sub(input, 1, 2)
     result[n] = basedictdecompress[last] or dict[last]
-    n = n+1
+    n = n + 1
     for i = 3, len, 2 do
-        local code = sub(input, i, i+1)
+        local code = sub(input, i, i + 1)
         local lastStr = basedictdecompress[last] or dict[last]
         if not lastStr then
-            return nil, "could not find last from dict. Invalid input?"
+            return nil, 'could not find last from dict. Invalid input?'
         end
         local toAdd = basedictdecompress[code] or dict[code]
         if toAdd then
             result[n] = toAdd
-            n = n+1
-            dict, a, b = dictAddB(lastStr..sub(toAdd, 1, 1), dict, a, b)
+            n = n + 1
+            dict, a, b = dictAddB(lastStr .. sub(toAdd, 1, 1), dict, a, b)
         else
-            local tmp = lastStr..sub(lastStr, 1, 1)
+            local tmp = lastStr .. sub(lastStr, 1, 1)
             result[n] = tmp
-            n = n+1
+            n = n + 1
             dict, a, b = dictAddB(tmp, dict, a, b)
         end
         last = code

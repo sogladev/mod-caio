@@ -148,7 +148,7 @@ msg = msg:Assemble()
 ]=]
 
 -- Try to avoid multiple versions of CAIO
-assert(not CAIO, "CAIO is already loaded. Possibly different versions!")
+assert(not CAIO, 'CAIO is already loaded. Possibly different versions!')
 
 ----------------------------------
 -- Server-Client messaging config:
@@ -189,16 +189,16 @@ local CAIO_MSG_CACHE_SPACE = 5e5 -- bytes -- default 5e5
 
 -- Time to wait for a message to arrive
 -- Attempts to avoid consuming ram and storing incomplete messages
-local CAIO_MSG_CACHE_TIME = 15*1000 -- ms -- default 15*1000
+local CAIO_MSG_CACHE_TIME = 15 * 1000 -- ms -- default 15*1000
 
 -- Delay between checking for outdated messages
-local CAIO_MSG_CACHE_DELAY = 5*1000 -- ms -- default 5*1000
+local CAIO_MSG_CACHE_DELAY = 5 * 1000 -- ms -- default 5*1000
 
 -- Delay between possible sending of full addon code
 -- User can potentially request the full addon list repeatedly
 -- this limits the ability to do that (avoid lagging from bad user)
 -- Server side only
-local CAIO_UI_INIT_DELAY = 5*1000 -- ms -- default 5*1000
+local CAIO_UI_INIT_DELAY = 5 * 1000 -- ms -- default 5*1000
 
 -- Setting to enable and disable LZW compressing for addons
 -- Server side only
@@ -238,33 +238,36 @@ local xpcall = xpcall
 local loadstring = loadstring or load -- loadstring name varies with lua 5.1 and 5.2
 local unpack = unpack or table.unpack -- unpack place varies with lua 5.1 and 5.2
 -- server client compatibility
-local CAIO_GetTime = os and os.time or function() return GetTime()*1000 end
-local CAIO_GetTimeDiff = os and os.difftime or function(_now, _then) return _now-_then end
+local CAIO_GetTime = os and os.time or function()
+    return GetTime() * 1000
+end
+local CAIO_GetTimeDiff = os and os.difftime or function(_now, _then)
+    return _now - _then
+end
 
 -- boolean value to define whether we are on server or client side
-local CAIO_SERVER = type(GetLuaEngine) == "function"
+local CAIO_SERVER = type(GetLuaEngine) == 'function'
 -- Client must have same version (basically same CAIO file)
 local CAIO_VERSION = 1.74
 -- ID characters for client-server messaging
-local CAIO_ShortMsg          = schar(1)..schar(1)
-local CAIO_Compressed        = 'C'
-local CAIO_Uncompressed      = 'U'
-local CAIO_Prefix            = "CAIO"
-CAIO_Prefix = ssub((CAIO_Prefix), 1, 16) -- shorten to max allowed
-local CAIO_ServerPrefix = ssub(("S"..CAIO_Prefix), 1, 16)
-local CAIO_ClientPrefix = ssub(("C"..CAIO_Prefix), 1, 16)
+local CAIO_ShortMsg = schar(1) .. schar(1)
+local CAIO_Compressed = 'C'
+local CAIO_Uncompressed = 'U'
+local CAIO_Prefix = 'CAIO'
+CAIO_Prefix = ssub(CAIO_Prefix, 1, 16) -- shorten to max allowed
+local CAIO_ServerPrefix = ssub(('S' .. CAIO_Prefix), 1, 16)
+local CAIO_ClientPrefix = ssub(('C' .. CAIO_Prefix), 1, 16)
 assert(#CAIO_ServerPrefix == #CAIO_ClientPrefix)
 -- Client can send only 255 max size messages, but server can send more
 -- on different patches the limit varies, on 3.3.5 it is exactly 3004 and on cataclysm 2^23
 -- thus we use 2560 that is about 10 times more data and below both max values. Too high value can crash client.
 -- Change if you need to :)
-local CAIO_MsgLen = (CAIO_SERVER and 2560 or 255) -1 -#CAIO_ServerPrefix -#CAIO_ShortMsg -- remove \t, prefix, msg ID
+local CAIO_MsgLen = (CAIO_SERVER and 2560 or 255) - 1 - #CAIO_ServerPrefix - #CAIO_ShortMsg -- remove \t, prefix, msg ID
 local MSG_MIN = 1
-local MSG_MAX = 2^16-767
+local MSG_MAX = 2 ^ 16 - 767
 
 -- CAIO main table
-CAIO =
-{
+CAIO = {
     -- CAIO flavour functions
     unpack = unpack,
 }
@@ -291,13 +294,13 @@ local CAIO_ADDONSORDER = {}
 -- Dependencies
 local LibWindow
 local LuaSrcDiet
-local NewQueue = NewQueue or require("queue")
-local Smallfolk = Smallfolk or require("smallfolk")
-local lualzw = lualzw or require("lualzw")
+local NewQueue = NewQueue or require('queue')
+local Smallfolk = Smallfolk or require('smallfolk')
+local lualzw = lualzw or require('lualzw')
 if CAIO_SERVER then
-    LuaSrcDiet = require("LuaSrcDiet")
+    LuaSrcDiet = require('LuaSrcDiet')
 else
-    LibWindow = LibStub("LibWindow-1.1")
+    LibWindow = LibStub('LibWindow-1.1')
 end
 
 -- Returns true if we are on server
@@ -314,22 +317,22 @@ end
 -- Note that this escapes using \0 character so the full uint16 range is not usable
 local function CAIO_16tostring(uint16)
     -- split 16bit to 2 8bit parts but without \0
-    assert(uint16 <= 2^16-767, "Too high value")
-    assert(uint16 >= 0, "Negative value")
+    assert(uint16 <= 2 ^ 16 - 767, 'Too high value')
+    assert(uint16 >= 0, 'Negative value')
     local high = floor(uint16 / 254)
-    local l = high +1
-    local r = uint16 - high * 254 +1
-    return schar(l)..schar(r)
+    local l = high + 1
+    local r = uint16 - high * 254 + 1
+    return schar(l) .. schar(r)
 end
 
 -- Converts a string (2 chars) to uint16 number
 -- Note that the chars can not be \0 character so the full uint16 range is not usable
 local function CAIO_stringto16(str)
-    local l = sbyte(ssub(str, 1,1)) -1
-    local r = sbyte(ssub(str, 2,2)) -1
-    local val = l*254 + r
-    assert(val <= 2^16-767, "Too high value")
-    assert(val >= 0, "Negative value")
+    local l = sbyte(ssub(str, 1, 1)) - 1
+    local r = sbyte(ssub(str, 2, 2)) - 1
+    local val = l * 254 + r
+    assert(val <= 2 ^ 16 - 767, 'Too high value')
+    assert(val >= 0, 'Negative value')
     return val
 end
 
@@ -347,13 +350,13 @@ end
 -- Used to print debug messages if CAIO_ENABLE_DEBUG_MSGS is true
 function CAIO_debug(...)
     if CAIO_ENABLE_DEBUG_MSGS then
-        print("CAIO:", ...)
+        print('CAIO:', ...)
     end
 end
 
 -- returns the amount of varargs from passed varargs
 local function CAIO_extractN(...)
-    return select("#", ...), ...
+    return select('#', ...), ...
 end
 
 -- Calls function f with parameters ... with pcall
@@ -365,16 +368,16 @@ local function CAIO_pcall(f, ...)
     end
     local data
     if CAIO_SERVER and CAIO_ENABLE_TRACEBACK and debug.traceback then
-        data = {CAIO_extractN(xpcall(f, debug.traceback, ...))}
+        data = { CAIO_extractN(xpcall(f, debug.traceback, ...)) }
     else
-        data = {CAIO_extractN(pcall(f, ...))}
+        data = { CAIO_extractN(pcall(f, ...)) }
     end
     if not data[2] then
         if CAIO_SERVER then
             CAIO_debug(data[3])
         else
             if CAIO_ERROR_LOG then
-                CAIO.Handle("CAIO", "Error", data[3])
+                CAIO.Handle('CAIO', 'Error', data[3])
             end
             if CAIO_ENABLE_TRACEBACK then
                 _ERRORMESSAGE(data[3])
@@ -384,16 +387,16 @@ local function CAIO_pcall(f, ...)
         end
         return
     end
-    return unpack(data, 3, data[1]+1)
+    return unpack(data, 3, data[1] + 1)
 end
 
 -- Reads a file at given absolute or relative to server root path
 -- and returns the full file contents as a string
 local function CAIO_ReadFile(path)
-    CAIO_debug("Reading a file")
-    assert(type(path) == 'string', "#1 string expected")
-    local f = assert(io.open(path, "rb"))
-    local str = f:read("*all")
+    CAIO_debug('Reading a file')
+    assert(type(path) == 'string', '#1 string expected')
+    local f = assert(io.open(path, 'rb'))
+    local str = f:read('*all')
     f:close()
     return str
 end
@@ -433,7 +436,7 @@ local function ProcessRemoveQue()
         local v = removeque:popleft()
         if v then
             if CAIO_GetTimeDiff(now, v.stamp) < CAIO_MSG_CACHE_TIME then
-                CAIO_debug("removing outdated incomplete message")
+                CAIO_debug('removing outdated incomplete message')
                 removeque:pushleft(v)
                 break
             end
@@ -444,7 +447,7 @@ end
 if CAIO_SERVER then
     CreateLuaEvent(ProcessRemoveQue, CAIO_MSG_CACHE_DELAY, 0)
 else
-    local frame = CreateFrame("Frame")
+    local frame = CreateFrame('Frame')
     local timer = CAIO_MSG_CACHE_DELAY
     local function ONUPDATE(self, diff)
         if timer > diff then
@@ -454,7 +457,7 @@ else
             timer = CAIO_MSG_CACHE_DELAY
         end
     end
-    frame:SetScript("OnUpdate", ONUPDATE)
+    frame:SetScript('OnUpdate', ONUPDATE)
 end
 -- Erase data on logout
 if CAIO_SERVER then
@@ -472,7 +475,7 @@ local function CAIO_SendAddonMessage(msg, player)
         player:SendAddonMessage(CAIO_SERVERPrefix, msg, 7, player)
     else
         -- client -> server
-        SendAddonMessage(CAIO_ClientPrefix, msg, "WHISPER", UnitName("player"))
+        SendAddonMessage(CAIO_ClientPrefix, msg, 'WHISPER', UnitName('player'))
     end
 end
 
@@ -480,18 +483,18 @@ end
 -- Can have one or more receiver players (no receivers when sending from client -> server)
 -- Splits too long messages into smaller pieces
 local function CAIO_Send(msg, player, ...)
-    assert(type(msg) == "string", "#1 string expected")
-    assert(not CAIO_SERVER or type(player) == 'userdata', "#2 player expected")
+    assert(type(msg) == 'string', '#1 string expected')
+    assert(not CAIO_SERVER or type(player) == 'userdata', '#2 player expected')
 
-    CAIO_debug("Sending message length:", #msg)
+    CAIO_debug('Sending message length:', #msg)
     if CAIO_ENABLE_MSGPRINT then
-        print("sent:", msg)
+        print('sent:', msg)
     end
 
     -- split message to 255 character packets if needed (send long message)
     if #msg <= CAIO_MsgLen then
         -- Send short <= CAIO_MsgLen msg
-        CAIO_SendAddonMessage(CAIO_ShortMsg..msg, player)
+        CAIO_SendAddonMessage(CAIO_ShortMsg .. msg, player)
     else
         -- Send long > CAIO_MsgLen msg
 
@@ -512,28 +515,31 @@ local function CAIO_Send(msg, player, ...)
         -- Rest -> Message String
 
         -- msglen - 4 bits for header data, messageid is already substracted
-        local msglen = (CAIO_MsgLen-4)
+        local msglen = (CAIO_MsgLen - 4)
         -- Calculate amount of messages to send
         local parts = ceil(#msg / msglen)
         -- assemble header
-        local header = CAIO_16tostring(pdata.MSG_GUID)..CAIO_16tostring(parts)
+        local header = CAIO_16tostring(pdata.MSG_GUID) .. CAIO_16tostring(parts)
 
         -- update guid
         if pdata.MSG_GUID >= MSG_MAX then
             pdata.MSG_GUID = MSG_MIN
         else
-            pdata.MSG_GUID = pdata.MSG_GUID+1
+            pdata.MSG_GUID = pdata.MSG_GUID + 1
         end
 
         -- send messages
         for i = 1, parts do
-            CAIO_SendAddonMessage(header..CAIO_16tostring(i)..ssub(msg, ((i-1)*msglen)+1, (i*msglen)), player)
+            CAIO_SendAddonMessage(
+                header .. CAIO_16tostring(i) .. ssub(msg, ((i - 1) * msglen) + 1, (i * msglen)),
+                player
+            )
         end
     end
 
     -- More than one receiver, mass send message
     if ... then
-        for i = 1, select('#',...) do
+        for i = 1, select('#', ...) do
             CAIO_Send(msg, select(i, ...))
         end
     end
@@ -553,8 +559,8 @@ end
 -- The All values in the block after it's name will be passed to the handler
 -- function in same order.
 function msgmt:Add(Name, ...)
-    assert(Name, "#1 Block must have name")
-    self.params[#self.params+1] = {select('#', ...), Name, ...}
+    assert(Name, '#1 Block must have name')
+    self.params[#self.params + 1] = { select('#', ...), Name, ... }
     self.assemble = true
     return self
 end
@@ -562,10 +568,10 @@ end
 -- Function to append messages together, returns self
 -- Example CAIO.Msg():Append(msg):Append(msg2):Send(...)
 function msgmt:Append(msg2)
-    assert(type(msg2) == 'table', "#1 table expected")
+    assert(type(msg2) == 'table', '#1 table expected')
     for i = 1, #msg2.params do
-        assert(type(msg2.params[i]) == 'table', "#1["..i.."] table expected")
-        self.params[#self.params+1] = msg2.params[i]
+        assert(type(msg2.params[i]) == 'table', '#1[' .. i .. '] table expected')
+        self.params[#self.params + 1] = msg2.params[i]
     end
     self.assemble = true
     return self
@@ -583,7 +589,7 @@ end
 
 -- Function to send the message to given players
 function msgmt:Send(player, ...)
-    assert(not CAIO_SERVER or player, "#1 player is nil")
+    assert(not CAIO_SERVER or player, '#1 player is nil')
     CAIO_Send(self:ToString(), player, ...)
     return self
 end
@@ -611,7 +617,7 @@ end
 -- Creates and returns a new message that you can append stuff to and send to client or server
 -- Example: CAIO.Msg():Add("MyHandlerName", param1, param2):Send(player)
 function CAIO.Msg()
-    local msg = {params = {}, MSG = nil, assemble = false}
+    local msg = { params = {}, MSG = nil, assemble = false }
     setmetatable(msg, msgmt)
     return msg
 end
@@ -621,27 +627,27 @@ end
 local preinitblocks = {}
 local function CAIO_HandleBlock(player, data, skipstored)
     local HandleName = data[2]
-    assert(HandleName, "Invalid handle, no handle name")
+    assert(HandleName, 'Invalid handle, no handle name')
 
     if not CAIO_SERVER and not CAIO_INITED and (HandleName ~= 'CAIO' or data[3] ~= 'Init') then
         -- store blocks received before initialization
-        preinitblocks[#preinitblocks+1] = data
-        CAIO_debug("Received block before Init:", HandleName, data[1], data[3])
+        preinitblocks[#preinitblocks + 1] = data
+        CAIO_debug('Received block before Init:', HandleName, data[1], data[3])
         return
     end
 
     local handledata = CAIO_BLOCKHANDLES[HandleName]
     if not handledata then
-        error("Unknown CAIO block handle: '"..tostring(HandleName).."'")
+        error('Unknown CAIO block handle: \'' .. tostring(HandleName) .. '\'')
     end
 
     -- found the block handler and arguments match the format.
     -- call the block handler
     if CAIO_SERVER and data[1] > 15 then
-        error("Received CAIO block with over 15 arguments. Try using tables instead")
+        error('Received CAIO block with over 15 arguments. Try using tables instead')
         return
     end
-    handledata(player, unpack(data, 3, data[1]+2))
+    handledata(player, unpack(data, 3, data[1] + 2))
 
     if not skipstored and not CAIO_SERVER and CAIO_INITED and HandleName == 'CAIO' and data[3] == 'Init' then
         -- handle stored blocks after initialization, if they are not init messages
@@ -655,23 +661,29 @@ end
 -- Extracts blocks from assembled addon messages
 local curmsg = ''
 local function CAIO_Timeout()
-    error(string.format("CAIO Timeout. Your code ran over %s instructions with message:\n%s", ''..CAIO_TIMEOUT_INSTRUCTIONCOUNT, (curmsg or 'nil')))
+    error(
+        string.format(
+            'CAIO Timeout. Your code ran over %s instructions with message:\n%s',
+            '' .. CAIO_TIMEOUT_INSTRUCTIONCOUNT,
+            (curmsg or 'nil')
+        )
+    )
 end
 local function _CAIO_ParseBlocks(msg, player)
     if CAIO_SERVER and CAIO_TIMEOUT_INSTRUCTIONCOUNT > 0 then
         curmsg = msg
-        debug.sethook(CAIO_Timeout, "", CAIO_TIMEOUT_INSTRUCTIONCOUNT)
+        debug.sethook(CAIO_Timeout, '', CAIO_TIMEOUT_INSTRUCTIONCOUNT)
     end
 
-    CAIO_debug("Received messagelength:", #msg)
+    CAIO_debug('Received messagelength:', #msg)
     if CAIO_ENABLE_MSGPRINT then
-        print("received:", msg)
+        print('received:', msg)
     end
 
     -- deserialize the message
     local data = CAIO_pcall(Smallfolk.loads, msg, #msg)
     if not data or type(data) ~= 'table' then
-        CAIO_debug("Received invalid message - data not a table")
+        CAIO_debug('Received invalid message - data not a table')
         return
     end
 
@@ -693,7 +705,7 @@ end
 -- Messages can be 255 characters long, so big messages will be split
 local function _CAIO_HandleIncomingMsg(msg, player)
     -- Received a long message part (msg split into 255 character parts)
-    local msgid = ssub(msg, 1,2)
+    local msgid = ssub(msg, 1, 2)
 
     if msgid == CAIO_ShortMsg then
         -- Received <= 255 char msg, direct parse, take out the msg tag first
@@ -707,15 +719,15 @@ local function _CAIO_HandleIncomingMsg(msg, player)
     -- 16bit -> Part ID
     -- Rest -> Message String
 
-    if #msg < 3*2 then
+    if #msg < 3 * 2 then
         return
     end
 
     local messageId = CAIO_stringto16(msgid)
-    local parts = CAIO_stringto16(ssub(msg, 3,4))
-    local partId = CAIO_stringto16(ssub(msg, 5,6))
+    local parts = CAIO_stringto16(ssub(msg, 3, 4))
+    local partId = CAIO_stringto16(ssub(msg, 5, 6))
     if partId <= 0 or partId > parts then
-        error("received long message with invalid amount of parts. id, parts: "..partId.." "..parts)
+        error('received long message with invalid amount of parts. id, parts: ' .. partId .. ' ' .. parts)
         return
     end
 
@@ -744,7 +756,7 @@ local function _CAIO_HandleIncomingMsg(msg, player)
             end
         end
         data.guid = guid
-        data.parts = {n=parts}
+        data.parts = { n = parts }
         data.id = messageId
         data.stamp = CAIO_GetTime()
         data.remquepos = removeque:pushright(data)
@@ -756,7 +768,7 @@ local function _CAIO_HandleIncomingMsg(msg, player)
     pdata.stored = pdata.stored + #msg
     if CAIO_SERVER and pdata.stored > CAIO_MSG_CACHE_SPACE then
         local l, r = pdata.ramque:getrange()
-        for i = l, r-1 do -- -1 for leaving at least one message
+        for i = l, r - 1 do -- -1 for leaving at least one message
             -- remove message from stores leaving it for GC
             local msgdata = pdata.ramque:popleft()
             if msgdata then
@@ -776,9 +788,9 @@ local function _CAIO_HandleIncomingMsg(msg, player)
         end
         -- if still error even though tried freeing all memory possible to free
         -- throw error and clear cache
-            if pdata.stored > CAIO_MSG_CACHE_SPACE then
+        if pdata.stored > CAIO_MSG_CACHE_SPACE then
             RemoveData(guid)
-            error("CAIO_MSG_CACHE_SPACE is too small for received message")
+            error('CAIO_MSG_CACHE_SPACE is too small for received message')
             return
         end
     end
@@ -799,9 +811,9 @@ end
 -- All parameters the client sends will be passed to func when called
 -- Only one function can be a handler for one name (subject for change)
 function CAIO.RegisterEvent(name, func)
-    assert(name ~= nil, "name of the registered event expected not nil")
-    assert(type(func) == "function", "callback function must be a function")
-    assert(not CAIO_BLOCKHANDLES[name], "an event is already registered for the name: "..name)
+    assert(name ~= nil, 'name of the registered event expected not nil')
+    assert(type(func) == 'function', 'callback function must be a function')
+    assert(not CAIO_BLOCKHANDLES[name], 'an event is already registered for the name: ' .. name)
     CAIO_BLOCKHANDLES[name] = func
 end
 
@@ -811,11 +823,11 @@ end
 -- is received, the handlertable["HandlerName"] will be executed with player and additional params passed to the block.
 -- Returns the passed table
 function CAIO.AddHandlers(name, handlertable)
-    assert(name ~= nil, "#1 expected not nil")
-    assert(type(handlertable) == 'table', "#2 a table expected")
+    assert(name ~= nil, '#1 expected not nil')
+    assert(type(handlertable) == 'table', '#2 a table expected')
 
-    for k,v in pairs(handlertable) do
-        assert(type(v) == 'function', "#2 a table of functions expected, found a "..type(v).." value")
+    for k, v in pairs(handlertable) do
+        assert(type(v) == 'function', '#2 a table of functions expected, found a ' .. type(v) .. ' value')
     end
 
     local function handler(player, key, ...)
@@ -836,10 +848,10 @@ end
 function CAIO.AddAddon(path, name)
     if CAIO_SERVER then
         path = path or debug.getinfo(2, 'S').source:sub(2)
-        name = name or match(path, "([^/]*)$")
+        name = name or match(path, '([^/]*)$')
         local code = CAIO_ReadFile(path)
         CAIO.AddAddonCode(name, code)
-        CAIO_debug("Added addon path&name:", path, name)
+        CAIO_debug('Added addon path&name:', path, name)
         return true
     end
 end
@@ -851,7 +863,7 @@ end
 --         assert(name ~= nil, "#2 expected not nil")
 --         return CAIO.Msg():Add(name, handlername, ...):Send(player)
 --     end
--- 
+--
 --     -- Adds the addon code to the sent addons on login.
 --     -- The addon code is trimmed according to settings at top of this file.
 --     -- The addon is cached on client side and will be updated if needed.
@@ -871,7 +883,7 @@ end
 --         end
 --         CAIO_ADDONSORDER[#CAIO_ADDONSORDER+1] = {name=name, crc=crc32(code), code=code}
 --     end
--- 
+--
 --     -- Adds a new function that is called when an init message
 --     -- is about to be sent by server. The function is called before sending and
 --     -- the message is passed to it along with the player if available:
@@ -881,7 +893,7 @@ end
 --         assert(type(func) == 'function', "#1 function expected")
 --         table.insert(CAIO_INITHOOKS, func)
 --     end
--- 
+--
 --     -- This restricts player's ability to request the initial UI to some set time delay
 --     local timers = {}
 --     local function RemoveInitTimer(eventid, playerguid)
@@ -901,18 +913,18 @@ end
 --         if timers[guid] then
 --             return
 --         end
--- 
+--
 --         -- make a new cooldown for init calling
 --         timers[guid] = CreateLuaEvent(function(e) RemoveInitTimer(e, guid) end, CAIO_UI_INIT_DELAY, 1) -- the timer here (CAIO_UI_INIT_DELAY) is the min time in ms between inits the player can do
--- 
+--
 --         -- Check for bad version and send version back for error directly
 --         if version ~= CAIO_VERSION then
 --             versionmsg:Send(player)
 --             return
 --         end
--- 
+--
 --         local istable = type(clientdata) == 'table'
--- 
+--
 --         local addons = {}
 --         local cached = {}
 --         for i = 1, #CAIO_ADDONSORDER do
@@ -926,16 +938,16 @@ end
 --                 addons[i] = data
 --             end
 --         end
--- 
+--
 --         local initmsg = CAIO.Msg():Add("CAIO", "Init", CAIO_VERSION, #CAIO_ADDONSORDER, addons, cached)
--- 
+--
 --         for k,v in ipairs(CAIO_INITHOOKS) do
 --             initmsg = v(initmsg, player) or initmsg
 --         end
--- 
+--
 --         initmsg:Send(player)
 --     end
--- 
+--
 --     -- Handler that catches client errors
 --     -- can be used to log client errors to server
 --     function CAIO_HANDLERS.Error(player, errmsg)
@@ -944,7 +956,7 @@ end
 --         end
 --         PrintInfo(errmsg)
 --     end
--- 
+--
 --     -- An addon message event handler for the lua engine
 --     -- If the message data is correct, move the message forward to the CAIO message handler.
 --     local function ONADDONMSG(event, sender, Type, prefix, msg, target)
@@ -953,248 +965,259 @@ end
 --         end
 --     end
 --     RegisterServerEvent(30, ONADDONMSG)
--- 
+--
 --     for k,v in ipairs(GetPlayersInWorld()) do
 --         CAIO.Handle(v, "CAIO", "ForceReload")
 --     end
--- 
+--
 -- else
 
-    -- A shorthand for sending a message for a handler.
-    function CAIO.Handle(name, handlername, ...)
-        assert(name ~= nil, "#1 expected not nil")
-        return CAIO.Msg():Add(name, handlername, ...):Send()
+-- A shorthand for sending a message for a handler.
+function CAIO.Handle(name, handlername, ...)
+    assert(name ~= nil, '#1 expected not nil')
+    return CAIO.Msg():Add(name, handlername, ...):Send()
+end
+
+-- Key is a key for a variable in the global table _G
+-- The variable is stored when the player logs out and will be restored
+-- when he logs back in before the addon codes are run
+-- these variables are account bound
+function CAIO.AddSavedVar(key)
+    assert(key ~= nil, '#1 table key expected')
+    CAIO_SAVEDVARS[key] = true
+end
+
+-- Key is a key for a variable in the global table _G
+-- The variable is stored when the player logs out and will be restored
+-- when he logs back in before the addon codes are run
+-- these variables are character bound
+function CAIO.AddSavedVarChar(key)
+    assert(key ~= nil, '#1 table key expected')
+    CAIO_SAVEDVARSCHAR[key] = true
+end
+
+CAIO_FRAMEPOSITIONS = CAIO_FRAMEPOSITIONS or {}
+CAIO.AddSavedVar('CAIO_FRAMEPOSITIONS')
+CAIO_FRAMEPOSITIONSCHAR = CAIO_FRAMEPOSITIONSCHAR or {}
+CAIO.AddSavedVarChar('CAIO_FRAMEPOSITIONSCHAR')
+-- Makes the frame save it's position over relog
+-- If char is true, the position saving is character bound, otherwise account bound
+function CAIO.SavePosition(frame, char)
+    assert(frame:GetName(), 'Called CAIO.SavePosition on a nameless frame')
+    local store = char and CAIO_FRAMEPOSITIONSCHAR or CAIO_FRAMEPOSITIONS
+    if not store[frame:GetName()] then
+        store[frame:GetName()] = {}
     end
+    LibWindow.RegisterConfig(frame, store[frame:GetName()])
+    LibWindow.RestorePosition(frame)
+    LibWindow.SavePosition(frame)
+    table.insert(CAIO_SAVEDFRAMES, frame)
+end
 
-    -- Key is a key for a variable in the global table _G
-    -- The variable is stored when the player logs out and will be restored
-    -- when he logs back in before the addon codes are run
-    -- these variables are account bound
-    function CAIO.AddSavedVar(key)
-        assert(key ~= nil, "#1 table key expected")
-        CAIO_SAVEDVARS[key] = true
-    end
-
-    -- Key is a key for a variable in the global table _G
-    -- The variable is stored when the player logs out and will be restored
-    -- when he logs back in before the addon codes are run
-    -- these variables are character bound
-    function CAIO.AddSavedVarChar(key)
-        assert(key ~= nil, "#1 table key expected")
-        CAIO_SAVEDVARSCHAR[key] = true
-    end
-
-    CAIO_FRAMEPOSITIONS = CAIO_FRAMEPOSITIONS or {}
-    CAIO.AddSavedVar("CAIO_FRAMEPOSITIONS")
-    CAIO_FRAMEPOSITIONSCHAR = CAIO_FRAMEPOSITIONSCHAR or {}
-    CAIO.AddSavedVarChar("CAIO_FRAMEPOSITIONSCHAR")
-    -- Makes the frame save it's position over relog
-    -- If char is true, the position saving is character bound, otherwise account bound
-    function CAIO.SavePosition(frame, char)
-        assert(frame:GetName(), "Called CAIO.SavePosition on a nameless frame")
-        local store = char and CAIO_FRAMEPOSITIONSCHAR or CAIO_FRAMEPOSITIONS
-        if not store[frame:GetName()] then
-            store[frame:GetName()] = {}
-        end
-        LibWindow.RegisterConfig(frame, store[frame:GetName()])
-        LibWindow.RestorePosition(frame)
-        LibWindow.SavePosition(frame)
-        table.insert(CAIO_SAVEDFRAMES, frame)
-    end
-
-    -- A client side event handler
-    -- Passes the incoming message to CAIO message handler if it is valid
-    local function ONADDONMSG(self, event, prefix, msg, Type, sender)
-        if prefix == CAIO_ServerPrefix then
-            if event == "CHAT_MSG_ADDON" and sender == UnitName("player") then
-                -- Normal CAIO message handling from addon messages
-                CAIO_HandleIncomingMsg(msg, sender)
-            end
+-- A client side event handler
+-- Passes the incoming message to CAIO message handler if it is valid
+local function ONADDONMSG(self, event, prefix, msg, Type, sender)
+    if prefix == CAIO_ServerPrefix then
+        if event == 'CHAT_MSG_ADDON' and sender == UnitName('player') then
+            -- Normal CAIO message handling from addon messages
+            CAIO_HandleIncomingMsg(msg, sender)
         end
     end
-    local MsgReceiver = CreateFrame("Frame")
-    MsgReceiver:RegisterEvent("CHAT_MSG_ADDON")
-    MsgReceiver:SetScript("OnEvent", ONADDONMSG)
+end
+local MsgReceiver = CreateFrame('Frame')
+MsgReceiver:RegisterEvent('CHAT_MSG_ADDON')
+MsgReceiver:SetScript('OnEvent', ONADDONMSG)
 
-    -- A block handler for Init name, checks the version number and errors out if needed
-    -- On wrong version prevents handling any more messages
-    -- Stores new and changed addons to cache and runs the addons from cache
-    -- Also removes removed and outdated addons
-    local function RunAddon(name)
-        -- Check if code is compressed and uncompress if needed
-        local code = CAIO_sv_Addons[name] and CAIO_sv_Addons[name].code
-        assert(code, "Addon doesnt exist")
-        local compression, compressedcode = ssub(code, 1, 1), ssub(code, 2)
-        if compression == CAIO_Compressed then
-            compressedcode = assert(lualzw.decompress(compressedcode))
-        end
-        assert(loadstring(compressedcode, name))()
+-- A block handler for Init name, checks the version number and errors out if needed
+-- On wrong version prevents handling any more messages
+-- Stores new and changed addons to cache and runs the addons from cache
+-- Also removes removed and outdated addons
+local function RunAddon(name)
+    -- Check if code is compressed and uncompress if needed
+    local code = CAIO_sv_Addons[name] and CAIO_sv_Addons[name].code
+    assert(code, 'Addon doesnt exist')
+    local compression, compressedcode = ssub(code, 1, 1), ssub(code, 2)
+    if compression == CAIO_Compressed then
+        compressedcode = assert(lualzw.decompress(compressedcode))
     end
-    function CAIO_HANDLERS.Init(player, version, N, addons, cached)
-        if(CAIO_VERSION ~= version) then
-            CAIO_INITED = true
-            -- stop handling any incoming messages
-            CAIO_HandleBlock = function() end
-            print("You have CAIO version "..CAIO_VERSION.." and the server uses "..(version or "nil")..". Get the same version")
-            return
-        end
-
-        assert(type(N) == 'number')
-        assert(type(addons) == 'table')
-        assert(type(cached) == 'table')
-
-        local validAddons = {}
-        for i = 1, N do
-            local name
-            if addons[i] then
-                name = addons[i].name
-                CAIO_sv_Addons[name] = addons[i]
-                validAddons[name] = true
-            elseif cached[i] then
-                name = cached[i]
-                validAddons[name] = true
-            else
-                error("Unexpected behavior, try /caio reset")
-            end
-
-            CAIO_pcall(RunAddon, name)
-        end
-
-        local invalidAddons = {}
-        for name, data in pairs(CAIO_sv_Addons) do
-            if not validAddons[name] then
-                invalidAddons[#invalidAddons+1] = name
-            end
-        end
-
-        for i = 1, #invalidAddons do
-            CAIO_sv_Addons[invalidAddons[i]] = nil
-        end
-
+    assert(loadstring(compressedcode, name))()
+end
+function CAIO_HANDLERS.Init(player, version, N, addons, cached)
+    if CAIO_VERSION ~= version then
         CAIO_INITED = true
-        print("Initialized CAIO version "..CAIO_VERSION..". Type '/caio help' for commands")
+        -- stop handling any incoming messages
+        CAIO_HandleBlock = function() end
+        print(
+            'You have CAIO version '
+                .. CAIO_VERSION
+                .. ' and the server uses '
+                .. (version or 'nil')
+                .. '. Get the same version'
+        )
+        return
     end
 
-    -- Forces reload of UI for user on next action
-    function CAIO_HANDLERS.ForceReload(player)
-        local frame = CreateFrame("BUTTON")
-        frame:SetToplevel(true)
-        frame:SetFrameStrata("TOOLTIP")
-        frame:SetFrameLevel(100)
-        frame:SetAllPoints(WorldFrame)
-        -- frame.texture = frame:CreateTexture()
-        -- frame.texture:SetAllPoints(frame)
-        -- frame.texture:SetTexture(0.1, 0.1, 0.1, 0.5)
-        frame:SetScript("OnClick", ReloadUI)
-        print("CAIO: Force reloading UI")
-        message("CAIO: Force reloading UI")
+    assert(type(N) == 'number')
+    assert(type(addons) == 'table')
+    assert(type(cached) == 'table')
+
+    local validAddons = {}
+    for i = 1, N do
+        local name
+        if addons[i] then
+            name = addons[i].name
+            CAIO_sv_Addons[name] = addons[i]
+            validAddons[name] = true
+        elseif cached[i] then
+            name = cached[i]
+            validAddons[name] = true
+        else
+            error('Unexpected behavior, try /caio reset')
+        end
+
+        CAIO_pcall(RunAddon, name)
     end
 
-    -- Forces reset of UI for user on next action
-    function CAIO_HANDLERS.ForceReset(player)
-        CAIO_RESET()
-        CAIO_HANDLERS.ForceReload(player)
-    end
-
-    local frame = CreateFrame("FRAME") -- Need a frame to respond to events
-    frame:RegisterEvent("ADDON_LOADED") -- Fired when saved variables are loaded
-    frame:RegisterEvent("PLAYER_LOGOUT") -- Fired when about to log out
-
-    -- message to request initialization of UI
-    function frame:OnEvent(event, addon)
-        if event == "ADDON_LOADED" and addon == "CAIO_Client" then
-            -- Register addon channel on cata+
-            local _,_,_, tocversion = GetBuildInfo()
-            if tocversion and tocversion >= 40100 and RegisterAddonMessagePrefix then
-                RegisterAddonMessagePrefix("C"..CAIO_Prefix)
-            end
-
-            -- Our saved variables are ready at this point. If there is no save, they will be nil
-            -- Must be before any other addon action like sending init request
-            if type(CAIO_sv) ~= 'table' then
-                CAIO_sv = {} -- This is the first time this addon is loaded; initialize the var
-            end
-            if type(CAIO_sv_char) ~= 'table' then
-                CAIO_sv_char = {} -- This is the first time this addon is loaded; initialize the var
-            end
-            if type(CAIO_sv_Addons) ~= 'table' then
-                CAIO_sv_Addons = {} -- This is the first time this addon is loaded; initialize the var
-            end
-
-            -- Restore addon saved variables to global namespace
-            -- Must be before sending init request
-            for k,v in pairs(CAIO_sv) do
-                if _G[k] then
-                    CAIO_debug("Overwriting global var _G["..k.."] with a saved var")
-                end
-                _G[k] = v
-            end
-            for k,v in pairs(CAIO_sv_char) do
-                if _G[k] then
-                    CAIO_debug("Overwriting global var _G["..k.."] with a saved character var")
-                end
-                _G[k] = v
-            end
-
-            -- Request initialization of UI if not done yet
-            -- works by timer for every second. Timer shut down after inited.
-            -- initmsg consists of the version and all known crc codes for cached addons.
-            local rem = {}
-            local addons = {}
-            for name, data in pairs(CAIO_sv_Addons) do
-                if type(name) ~= 'string' or type(data) ~= 'table' or type(data.crc) ~= 'number' or type(data.code) ~= 'string' then
-                    table.insert(rem, name)
-                else
-                    addons[name] = data.crc
-                end
-            end
-            for _,name in ipairs(rem) do
-                CAIO_sv_Addons[name] = nil -- remove invalid addons
-            end
-
-            local initmsg = CAIO.Msg():Add("CAIO", "Init", CAIO_VERSION, addons)
-
-            local reset = 1
-            local timer = reset
-            local function ONUPDATE(self, diff)
-                if CAIO_INITED then
-                    self:SetScript("OnUpdate", nil)
-                    initmsg = nil
-                    reset = nil
-                    timer = nil
-                    return
-                end
-                if timer < diff then
-                    initmsg:Send()
-                    timer = reset
-                    reset = reset * 1.5
-                else
-                    timer = timer - diff
-                end
-            end
-            frame:SetScript("OnUpdate", ONUPDATE)
-            -- initmsg:Send()
-        elseif event == "PLAYER_LOGOUT" then
-            -- On logout we must store all global namespace to saved vars
-            CAIO_sv = {} -- discard vars that no longer exist
-            for key,_ in pairs(CAIO_SAVEDVARS or {}) do
-                CAIO_sv[key] = _G[key]
-            end
-            CAIO_sv_char = {} -- discard vars that no longer exist
-            for key,_ in pairs(CAIO_SAVEDVARSCHAR or {}) do
-                CAIO_sv_char[key] = _G[key]
-            end
-
-            for k,v in ipairs(CAIO_SAVEDFRAMES or {}) do
-                LibWindow.SavePosition(v)
-            end
+    local invalidAddons = {}
+    for name, data in pairs(CAIO_sv_Addons) do
+        if not validAddons[name] then
+            invalidAddons[#invalidAddons + 1] = name
         end
     end
-    frame:SetScript("OnEvent", frame.OnEvent)
+
+    for i = 1, #invalidAddons do
+        CAIO_sv_Addons[invalidAddons[i]] = nil
+    end
+
+    CAIO_INITED = true
+    print('Initialized CAIO version ' .. CAIO_VERSION .. '. Type \'/caio help\' for commands')
+end
+
+-- Forces reload of UI for user on next action
+function CAIO_HANDLERS.ForceReload(player)
+    local frame = CreateFrame('BUTTON')
+    frame:SetToplevel(true)
+    frame:SetFrameStrata('TOOLTIP')
+    frame:SetFrameLevel(100)
+    frame:SetAllPoints(WorldFrame)
+    -- frame.texture = frame:CreateTexture()
+    -- frame.texture:SetAllPoints(frame)
+    -- frame.texture:SetTexture(0.1, 0.1, 0.1, 0.5)
+    frame:SetScript('OnClick', ReloadUI)
+    print('CAIO: Force reloading UI')
+    message('CAIO: Force reloading UI')
+end
+
+-- Forces reset of UI for user on next action
+function CAIO_HANDLERS.ForceReset(player)
+    CAIO_RESET()
+    CAIO_HANDLERS.ForceReload(player)
+end
+
+local frame = CreateFrame('FRAME') -- Need a frame to respond to events
+frame:RegisterEvent('ADDON_LOADED') -- Fired when saved variables are loaded
+frame:RegisterEvent('PLAYER_LOGOUT') -- Fired when about to log out
+
+-- message to request initialization of UI
+function frame:OnEvent(event, addon)
+    if event == 'ADDON_LOADED' and addon == 'CAIO_Client' then
+        -- Register addon channel on cata+
+        local _, _, _, tocversion = GetBuildInfo()
+        if tocversion and tocversion >= 40100 and RegisterAddonMessagePrefix then
+            RegisterAddonMessagePrefix('C' .. CAIO_Prefix)
+        end
+
+        -- Our saved variables are ready at this point. If there is no save, they will be nil
+        -- Must be before any other addon action like sending init request
+        if type(CAIO_sv) ~= 'table' then
+            CAIO_sv = {} -- This is the first time this addon is loaded; initialize the var
+        end
+        if type(CAIO_sv_char) ~= 'table' then
+            CAIO_sv_char = {} -- This is the first time this addon is loaded; initialize the var
+        end
+        if type(CAIO_sv_Addons) ~= 'table' then
+            CAIO_sv_Addons = {} -- This is the first time this addon is loaded; initialize the var
+        end
+
+        -- Restore addon saved variables to global namespace
+        -- Must be before sending init request
+        for k, v in pairs(CAIO_sv) do
+            if _G[k] then
+                CAIO_debug('Overwriting global var _G[' .. k .. '] with a saved var')
+            end
+            _G[k] = v
+        end
+        for k, v in pairs(CAIO_sv_char) do
+            if _G[k] then
+                CAIO_debug('Overwriting global var _G[' .. k .. '] with a saved character var')
+            end
+            _G[k] = v
+        end
+
+        -- Request initialization of UI if not done yet
+        -- works by timer for every second. Timer shut down after inited.
+        -- initmsg consists of the version and all known crc codes for cached addons.
+        local rem = {}
+        local addons = {}
+        for name, data in pairs(CAIO_sv_Addons) do
+            if
+                type(name) ~= 'string'
+                or type(data) ~= 'table'
+                or type(data.crc) ~= 'number'
+                or type(data.code) ~= 'string'
+            then
+                table.insert(rem, name)
+            else
+                addons[name] = data.crc
+            end
+        end
+        for _, name in ipairs(rem) do
+            CAIO_sv_Addons[name] = nil -- remove invalid addons
+        end
+
+        local initmsg = CAIO.Msg():Add('CAIO', 'Init', CAIO_VERSION, addons)
+
+        local reset = 1
+        local timer = reset
+        local function ONUPDATE(self, diff)
+            if CAIO_INITED then
+                self:SetScript('OnUpdate', nil)
+                initmsg = nil
+                reset = nil
+                timer = nil
+                return
+            end
+            if timer < diff then
+                initmsg:Send()
+                timer = reset
+                reset = reset * 1.5
+            else
+                timer = timer - diff
+            end
+        end
+        frame:SetScript('OnUpdate', ONUPDATE)
+        -- initmsg:Send()
+    elseif event == 'PLAYER_LOGOUT' then
+        -- On logout we must store all global namespace to saved vars
+        CAIO_sv = {} -- discard vars that no longer exist
+        for key, _ in pairs(CAIO_SAVEDVARS or {}) do
+            CAIO_sv[key] = _G[key]
+        end
+        CAIO_sv_char = {} -- discard vars that no longer exist
+        for key, _ in pairs(CAIO_SAVEDVARSCHAR or {}) do
+            CAIO_sv_char[key] = _G[key]
+        end
+
+        for k, v in ipairs(CAIO_SAVEDFRAMES or {}) do
+            LibWindow.SavePosition(v)
+        end
+    end
+end
+frame:SetScript('OnEvent', frame.OnEvent)
 -- end
 
 -- Adds all handlers from CAIO_HANDLERS for the "CAIO" msg handler
-CAIO.AddHandlers("CAIO", CAIO_HANDLERS)
+CAIO.AddHandlers('CAIO', CAIO_HANDLERS)
 
 -- Tables holding the command functions and the help messages
 -- both are indexed by the command name. See below for how to add a command and help
@@ -1204,7 +1227,7 @@ local helps = {}
 -- A print selector
 local function pprint(player, ...)
     if player then
-        player:SendBroadcastMessage(tconcat({...}, " "))
+        player:SendBroadcastMessage(tconcat({ ... }, ' '))
     else
         print(...)
     end
@@ -1231,57 +1254,57 @@ end
 --     end
 --     RegisterPlayerEvent(42, OnCommand)
 -- else
-    SLASH_CAIO1 = "/caio"
-    function SlashCmdList.CAIO(msg)
-        local msg = msg:lower()
-        if msg and msg ~= "" then
-            for k,v in pairs(cmds) do
-                if k:find(msg, 1, true) == 1 then
-                    v()
-                    return
-                end
+SLASH_CAIO1 = '/caio'
+function SlashCmdList.CAIO(msg)
+    local msg = msg:lower()
+    if msg and msg ~= '' then
+        for k, v in pairs(cmds) do
+            if k:find(msg, 1, true) == 1 then
+                v()
+                return
             end
         end
-        print("Unknown command /caio "..tostring(msg))
-        cmds.help()
     end
+    print('Unknown command /caio ' .. tostring(msg))
+    cmds.help()
+end
 -- end
 
 -- Define slash commands and helps for them
 -- triggered with /caio <command name>
-helps.help = "prints this list"
+helps.help = 'prints this list'
 function cmds.help(player)
-    pprint(player, "Available commands:")
-    for k,v in pairs(cmds) do
-        pprint(player, (CAIO_SERVER and '.' or '/').."caio "..k.." - "..(helps[k] or "no info"))
+    pprint(player, 'Available commands:')
+    for k, v in pairs(cmds) do
+        pprint(player, (CAIO_SERVER and '.' or '/') .. 'caio ' .. k .. ' - ' .. (helps[k] or 'no info'))
     end
 end
 if not CAIO_SERVER then
-    helps.reset = "resets local CAIO cache - clears saved addons and their saved variables and reloads the UI"
+    helps.reset = 'resets local CAIO cache - clears saved addons and their saved variables and reloads the UI'
     function cmds.reset()
         CAIO_RESET()
         ReloadUI()
     end
 end
-helps.trace = "toggles using debug.traceback or _ERRORMESSAGE"
+helps.trace = 'toggles using debug.traceback or _ERRORMESSAGE'
 function cmds.trace(player)
     CAIO_ENABLE_TRACEBACK = not CAIO_ENABLE_TRACEBACK
-    pprint(player, "using trace is now", CAIO_ENABLE_TRACEBACK and "on" or "off")
+    pprint(player, 'using trace is now', CAIO_ENABLE_TRACEBACK and 'on' or 'off')
 end
-helps.debug = "toggles showing of debug messages"
+helps.debug = 'toggles showing of debug messages'
 function cmds.debug(player)
     CAIO_ENABLE_DEBUG_MSGS = not CAIO_ENABLE_DEBUG_MSGS
-    pprint(player, "showing debug messages is now", CAIO_ENABLE_DEBUG_MSGS and "on" or "off")
+    pprint(player, 'showing debug messages is now', CAIO_ENABLE_DEBUG_MSGS and 'on' or 'off')
 end
-helps.pcall = "toggles using pcall"
+helps.pcall = 'toggles using pcall'
 function cmds.pcall(player)
     CAIO_ENABLE_PCALL = not CAIO_ENABLE_PCALL
-    pprint(player, "using pcall is now", CAIO_ENABLE_PCALL and "on" or "off")
+    pprint(player, 'using pcall is now', CAIO_ENABLE_PCALL and 'on' or 'off')
 end
-helps.printio = "toggles printing all sent and received messages"
+helps.printio = 'toggles printing all sent and received messages'
 function cmds.printio(player)
     CAIO_ENABLE_MSGPRINT = not CAIO_ENABLE_MSGPRINT
-    pprint(player, "printing IO is now", CAIO_ENABLE_MSGPRINT and "on" or "off")
+    pprint(player, 'printing IO is now', CAIO_ENABLE_MSGPRINT and 'on' or 'off')
 end
 
 return CAIO
