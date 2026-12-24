@@ -200,7 +200,7 @@ bool CaioService::RegisterHandlersIfMissing(std::initializer_list<CaioHandlerReg
     });
 }
 
-void CaioService::Send(Player* target, std::string_view scriptKey, std::string_view handlerKey, LuaVal const& a1, LuaVal const& a2, LuaVal const& a3, LuaVal const& a4, LuaVal const& a5, LuaVal const& a6)
+void CaioService::Send(Player* target, std::string_view scriptKey, std::string_view handlerKey, LuaVal const& a1, LuaVal const& a2, LuaVal const& a3, LuaVal const& a4, LuaVal const& a5, LuaVal const& a6, LuaVal const& a7, LuaVal const& a8)
 {
     if (!target || scriptKey.empty() || handlerKey.empty())
         return;
@@ -248,6 +248,18 @@ void CaioService::Send(Player* target, std::string_view scriptKey, std::string_v
     if (!a6.isnil())
     {
         block.insert(a6);
+        ++nArgs;
+    }
+
+    if (!a7.isnil())
+    {
+        block.insert(a7);
+        ++nArgs;
+    }
+
+    if (!a8.isnil())
+    {
+        block.insert(a8);
         ++nArgs;
     }
 

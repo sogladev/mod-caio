@@ -89,9 +89,12 @@ public:
     bool RegisterHandlers(std::initializer_list<CaioHandlerRegistration> registrations);
     bool RegisterHandlersIfMissing(std::initializer_list<CaioHandlerRegistration> registrations);
     void SendSimple(Player* target, std::string const& payload);
+    // Up to eight arguments after the handler key: mod-voice-chat's session reply carries seven
+    // (token, host, port, frameMs, sampleRate, tokenSeconds, session key) and every other caller
+    // keeps the defaults.
     void Send(Player* target, std::string_view scriptKey, std::string_view handlerKey, LuaVal const& a1 = LuaVal::nil,
         LuaVal const& a2 = LuaVal::nil, LuaVal const& a3 = LuaVal::nil, LuaVal const& a4 = LuaVal::nil, LuaVal const& a5 = LuaVal::nil,
-        LuaVal const& a6 = LuaVal::nil);
+        LuaVal const& a6 = LuaVal::nil, LuaVal const& a7 = LuaVal::nil, LuaVal const& a8 = LuaVal::nil);
     void ForceReload(Player* player);
     void ForceReset(Player* player);
     void ForceReloadAll(AccountTypes minSecurity);
