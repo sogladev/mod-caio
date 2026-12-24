@@ -1,3 +1,5 @@
+#include <exception>
+
 #include "WorldScript.h"
 #include "mod_caio.h"
 
@@ -28,18 +30,53 @@ public:
         if (language != LANG_ADDON)
             return true;
 
-        bool handled = sCaioService.HandleAddonMessage(player, type, msg, receiver);
-        return !handled;
+        try
+        {
+            bool handled = sCaioService.HandleAddonMessage(player, type, msg, receiver);
+            return !handled;
+        }
+        catch (std::exception const& e)
+        {
+            LOG_ERROR("module", "CAIO rejected malformed addon message from {}: {}", player ? player->GetName() : "<unknown>", e.what());
+        }
+        catch (...)
+        {
+            LOG_ERROR("module", "CAIO rejected malformed addon message from {}: unknown exception", player ? player->GetName() : "<unknown>");
+        }
+
+        return true;
     }
 
     void OnPlayerUpdate(Player* player, uint32 diff) override
     {
-        sCaioService.OnPlayerUpdate(player, diff);
+        try
+        {
+            sCaioService.OnPlayerUpdate(player, diff);
+        }
+        catch (std::exception const& e)
+        {
+            LOG_ERROR("module", "CAIO update failed for {}: {}", player ? player->GetName() : "<unknown>", e.what());
+        }
+        catch (...)
+        {
+            LOG_ERROR("module", "CAIO update failed for {}: unknown exception", player ? player->GetName() : "<unknown>");
+        }
     }
 
     void OnPlayerLogout(Player* player) override
     {
-        sCaioService.OnLogout(player);
+        try
+        {
+            sCaioService.OnLogout(player);
+        }
+        catch (std::exception const& e)
+        {
+            LOG_ERROR("module", "CAIO logout failed for {}: {}", player ? player->GetName() : "<unknown>", e.what());
+        }
+        catch (...)
+        {
+            LOG_ERROR("module", "CAIO logout failed for {}: unknown exception", player ? player->GetName() : "<unknown>");
+        }
     }
 };
 
