@@ -44,11 +44,13 @@
 #        Default:     1000
 #
 #    CAIO.Obfuscate
-#        Description: Obfuscate addon content before sending to client (not implemented yet).
+#        Description: Source-minifies addon content before sending.
 #        Default:     0
 #
 #    CAIO.Compress
-#        Description: Compress addon content before sending to client (not implemented yet).
+#        Description: LZW-compresses addon content before sending. Disabled:
+#                     LZW output is binary and CAIO messages cannot carry NUL
+#                     bytes, so compressed payloads are truncated on the client.
 #        Default:     0
 #
 
