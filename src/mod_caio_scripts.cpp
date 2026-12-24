@@ -51,17 +51,17 @@ public:
     [[nodiscard]] ChatCommandTable GetCommands() const override
     {
         static ChatCommandTable caioCommandTable = {
-            {"version",        HandleVersion,        SEC_GAMEMASTER, Console::No},
-            {"send",           HandleSend,           SEC_GAMEMASTER, Console::No},
-            {"sendall",        HandleSendAll,        SEC_GAMEMASTER, Console::No},
-            {"forcereload",    HandleForceReload,    SEC_GAMEMASTER, Console::No},
-            {"forcereset",     HandleForceReset,     SEC_GAMEMASTER, Console::No},
-            {"forcereloadall", HandleForceReloadAll, SEC_GAMEMASTER, Console::No},
-            {"forceresetall",  HandleForceResetAll,  SEC_GAMEMASTER, Console::No},
-            {"reload",         HandleReloadAddons,   SEC_GAMEMASTER, Console::No},
-            {"reloadaddons",   HandleReloadAddons,   SEC_GAMEMASTER, Console::No},
-            {"addaddon",       HandleAddAddon,       SEC_GAMEMASTER, Console::No},
-            {"removeaddon",    HandleRemoveAddon,    SEC_GAMEMASTER, Console::No},
+            {"version",        HandleVersion,        SEC_GAMEMASTER,    Console::Yes},
+            {"send",           HandleSend,           SEC_ADMINISTRATOR, Console::Yes},
+            {"sendall",        HandleSendAll,        SEC_ADMINISTRATOR, Console::Yes},
+            {"forcereload",    HandleForceReload,    SEC_ADMINISTRATOR, Console::Yes},
+            {"forcereset",     HandleForceReset,     SEC_ADMINISTRATOR, Console::Yes},
+            {"forcereloadall", HandleForceReloadAll, SEC_ADMINISTRATOR, Console::Yes},
+            {"forceresetall",  HandleForceResetAll,  SEC_ADMINISTRATOR, Console::Yes},
+            {"reload",         HandleReloadAddons,   SEC_ADMINISTRATOR, Console::Yes},
+            {"reloadaddons",   HandleReloadAddons,   SEC_ADMINISTRATOR, Console::Yes},
+            {"addaddon",       HandleAddAddon,       SEC_ADMINISTRATOR, Console::Yes},
+            {"removeaddon",    HandleRemoveAddon,    SEC_ADMINISTRATOR, Console::Yes},
         };
 
         static ChatCommandTable commandTable = {

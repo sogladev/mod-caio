@@ -17,7 +17,20 @@ This may be able to run alongside AIO (with [mod-ale](https://github.com/azeroth
 - See configuration settings in `CAIO.lua` (client only). Adjust `CAIO_ENABLE_PCALL` and `CAIO_ENABLE_DEBUG_MSGS` while developing to aid debugging.
 
 ## Commands
-Client-side: use `/CAIO help`. Server-side: use `.caio help`.
+Client-side: use `/CAIO help`. Server-side: use `.caio help` (`.caio version` is GM-only; all other subcommands are administrator-only).
+
+| Command | Security | Description |
+|---|---|---|
+| `.caio version` | GM | Print the CAIO version. |
+| `.caio send [$player] $message` | Admin | Send a raw CAIO message to a player's client (selected player, or self). |
+| `.caio sendall $message` | Admin | Send a raw CAIO message to every online player's client. |
+| `.caio forcereload [$player]` | Admin | Force-reload a player's CAIO UI (selected player, or self). |
+| `.caio forcereset [$player]` | Admin | Force-reset a player's CAIO saved variables and reload (selected player, or self). |
+| `.caio forcereloadall` | Admin | Force-reload every online player's CAIO UI. |
+| `.caio forceresetall` | Admin | Force-reset every online player's CAIO saved variables. |
+| `.caio reloadaddons` / `.caio reload` | Admin | Reload addon files from `CAIO.ClientScriptPath`, then force-reload all players. |
+| `.caio addaddon $name $file` | Admin | Register a CAIO addon from `$file` (path relative to the worldserver working dir). |
+| `.caio removeaddon $name` | Admin | Remove a registered CAIO addon. |
 
 ## Safety
 CAIO keeps CAIO's safety principles: messaging limits, pcall-protected handlers, and safe deserialization. When using C++ handlers, ensure server code properly validates incoming data.
