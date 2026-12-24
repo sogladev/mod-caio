@@ -66,17 +66,19 @@ CAIO.Handle(player, "CAIO", "ForceReset")
 ### Preparing client scripts (recommended)
 Use the helper script included in this module to prepare/minify client scripts before deployment.
 
-- Script: `modules/mod-caio/tools/run_luasrcdiet.sh`
-- Example: copy/minify all module client scripts into the server install layout:
+- Script: `modules/mod-caio/tools/run_luasrcdiet.sh` (not executable, so run it with `bash`)
+- Example: copy/minify a module's client scripts into the server install layout:
 
 ```bash
-# outputs into env/dist/bin/caio_client_scripts by default
-modules/mod-caio/tools/run_luasrcdiet.sh modules/*/data/caio_client_scripts
-
-# specify luasrcdiet binary and a custom output dir
-modules/mod-caio/tools/run_luasrcdiet.sh --bin /usr/bin/luasrcdiet --outdir env/dist/bin/caio_client_scripts \
+bash modules/mod-caio/tools/run_luasrcdiet.sh \
+    --bin /usr/bin/luasrcdiet \
+    --outdir env/dist/bin/caio_client_scripts \
     modules/*/data/caio_client_scripts
 ```
+
+`--outdir` is not optional: the script's own default is the cwd-relative
+`env/dist/bin/caio_client_scripts`, so without it the files land next to wherever you
+happened to run the command, and the worldserver keeps reading its own copy.
 
 Place the prepared files under your server runtime `CAIO.ClientScriptPath` (default `env/dist/bin/caio_client_scripts`) so the server can load and send them to clients. If you run `worldserver` from a different working directory, update `CAIO.ClientScriptPath` in `conf/mod_caio.conf` to the correct path.
 
