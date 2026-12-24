@@ -572,7 +572,7 @@ uint32 CaioService::PrepareClientAddons(Player* player, LuaVal const& clientData
         ++pos; // overall slot index for this addon (either code or cache)
 
         LuaVal const& crcVal = clientData.get(LuaVal::string(addon.Name));
-        if (crcVal.isnumber() && static_cast<uint32>(crcVal.num()) == addon.Crc && cacheItems < _config.MaxCacheSize)
+        if (crcVal.isnumber() && crcVal.num() == static_cast<double>(addon.Crc) && cacheItems < _config.MaxCacheSize)
         {
             cacheTable[LuaVal(pos)] = LuaVal::string(addon.Name);
             ++cacheItems;
