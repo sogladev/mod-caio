@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include "lualzw.h"
 #include "lua_minify.h"
 #include "mod_caio.h"
@@ -644,7 +645,7 @@ uint32 CaioService::GetBlockArgCount(LuaVal const& block)
         return 0;
 
     double rawCount = argCountVal.num();
-    if (rawCount < 1.0)
+    if (!std::isfinite(rawCount) || rawCount < 1.0 || rawCount > std::numeric_limits<uint32>::max())
         return 0;
 
     auto packedCount = static_cast<uint32>(rawCount);
