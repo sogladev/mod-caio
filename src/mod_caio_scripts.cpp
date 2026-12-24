@@ -71,6 +71,17 @@ public:
         return commandTable;
     }
 
+    // `CAIO.Enable = 0` leaves the commands registered, because a GM on that realm still wants to
+    // ask why nothing arrives, and turns each one into a report instead of a send it cannot do.
+    static bool RefuseIfDisabled(ChatHandler* handler)
+    {
+        if (sCaioService.IsEnabled())
+            return false;
+
+        handler->SendSysMessage("CAIO is off on this realm (CAIO.Enable = 0): no message is sent and no addon is served.");
+        return true;
+    }
+
     static bool HandleVersion(ChatHandler* handler)
     {
         handler->PSendSysMessage("CAIO version {:.2f}", CAIO_VERSION);
@@ -79,6 +90,9 @@ public:
 
     static bool HandleSend(ChatHandler* handler, Optional<PlayerIdentifier> player, Tail message)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         if (!player)
             player = PlayerIdentifier::FromTargetOrSelf(handler);
 
@@ -96,6 +110,9 @@ public:
 
     static bool HandleSendAll(ChatHandler* handler, Tail message)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         std::string payload = std::string(message);
         if (payload.empty())
             return false;
@@ -108,6 +125,9 @@ public:
 
     static bool HandleForceReload(ChatHandler* handler, Optional<PlayerIdentifier> player)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         if (!player)
             player = PlayerIdentifier::FromTargetOrSelf(handler);
 
@@ -121,6 +141,9 @@ public:
 
     static bool HandleForceReset(ChatHandler* handler, Optional<PlayerIdentifier> player)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         if (!player)
             player = PlayerIdentifier::FromTargetOrSelf(handler);
 
@@ -134,6 +157,9 @@ public:
 
     static bool HandleForceReloadAll(ChatHandler* handler)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         sCaioService.ForceReloadAll(SEC_PLAYER);
         handler->SendSysMessage("CAIO force reload sent to all players.");
         return true;
@@ -141,6 +167,9 @@ public:
 
     static bool HandleForceResetAll(ChatHandler* handler)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         sCaioService.ForceResetAll(SEC_PLAYER);
         handler->SendSysMessage("CAIO force reset sent to all players.");
         return true;
@@ -148,6 +177,9 @@ public:
 
     static bool HandleReloadAddons(ChatHandler* handler)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         if (!sCaioService.ReloadAddons())
         {
             handler->SendSysMessage("CAIO addon reload failed.");
@@ -161,6 +193,9 @@ public:
 
     static bool HandleAddAddon(ChatHandler* handler, std::string const& addonName, std::string const& addonFile)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         if (addonName.empty() || addonFile.empty())
             return false;
 
@@ -177,6 +212,9 @@ public:
 
     static bool HandleRemoveAddon(ChatHandler* handler, std::string const& addonName)
     {
+        if (RefuseIfDisabled(handler))
+            return true;
+
         if (addonName.empty())
             return false;
 

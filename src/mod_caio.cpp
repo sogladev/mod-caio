@@ -9,6 +9,12 @@ void CaioService::ReloadFromConfig()
 {
     std::lock_guard<std::mutex> lock(_lock);
 
+    // `CAIO.Enable` decides whether this realm serves CAIO at all, and it is read first so every
+    // other key below is a setting for a module that may be off. A client addon is what registers
+    // the slash command it serves, so a realm that serves no addon exposes no CAIO feature either,
+    // even if a dependent module is still loaded.
+    _config.Enable = sConfigMgr->GetOption<bool>("CAIO.Enable", true);
+
     _config.Prefix = sConfigMgr->GetOption<std::string>("CAIO.Prefix", "CAIO");
     if (_config.Prefix.size() > 15)
         _config.Prefix = _config.Prefix.substr(0, 15);
@@ -21,11 +27,27 @@ void CaioService::ReloadFromConfig()
     _config.MaxCacheSize = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("CAIO.MaxCacheSize", 1000));
     _config.Obfuscate = sConfigMgr->GetOption<bool>("CAIO.Obfuscate", false);
     _config.Compress = sConfigMgr->GetOption<bool>("CAIO.Compress", false);
+
+    if (!_config.Enable)
+        LOG_INFO("module", "CAIO.Enable = 0: this realm serves no addon, runs no handler and accepts no client message.");
+}
+
+// Every entry point below is a boundary rather than a registry clear, so a reload that turns the
+// module off takes effect at once and a reload that turns it back on needs no re-registration:
+// modules register their handlers once, while the scripts are registered.
+bool CaioService::IsEnabled()
+{
+    std::lock_guard<std::mutex> lock(_lock);
+    return _config.Enable;
 }
 
 void CaioService::OnPlayerUpdate(Player* player, uint32 diff)
 {
     std::lock_guard<std::mutex> lock(_lock);
+
+    if (!_config.Enable)
+        return;
+
     CaioPlayerState& state = _playerStates[player->GetGUID().GetCounter()];
 
     if (state.InitCooldownLeftMs > diff)
@@ -67,6 +89,12 @@ bool CaioService::HandleAddonMessage(Player* sender, uint32 type, std::string& m
     std::string fullPayload;
     {
         std::lock_guard<std::mutex> lock(_lock);
+        // Swallowed while the module is off: the prefix is still CAIO's, and a client that keeps
+        // retrying its Init would otherwise have every attempt reach the chat path as a whisper
+        // no client shows.
+        if (!_config.Enable)
+            return true;
+
         std::size_t delimiter = msg.find('\t');
         if (delimiter == std::string::npos)
             return false;
@@ -130,6 +158,9 @@ bool CaioService::RegisterHandler(std::string const& scriptKey, std::string cons
         return false;
 
     std::lock_guard<std::mutex> lock(_lock);
+    if (!_config.Enable)
+        return false;
+
     auto& handlers = _handlers[scriptKey];
     if (handlers.find(handlerKey) != handlers.end())
         return false;
@@ -144,6 +175,9 @@ bool CaioService::RegisterHandlerIfMissing(std::string const& scriptKey, std::st
         return false;
 
     std::lock_guard<std::mutex> lock(_lock);
+    if (!_config.Enable)
+        return false;
+
     auto& handlers = _handlers[scriptKey];
     if (handlers.find(handlerKey) != handlers.end())
         return true;
@@ -169,6 +203,9 @@ bool CaioService::RegisterHandlersIfMissing(std::initializer_list<CaioHandlerReg
 void CaioService::Send(Player* target, std::string_view scriptKey, std::string_view handlerKey, LuaVal const& a1, LuaVal const& a2, LuaVal const& a3, LuaVal const& a4, LuaVal const& a5, LuaVal const& a6)
 {
     if (!target || scriptKey.empty() || handlerKey.empty())
+        return;
+
+    if (!IsEnabled())
         return;
 
     LuaVal message(TTABLE);
@@ -225,6 +262,9 @@ void CaioService::SendSimple(Player* target, std::string const& payload)
         return;
 
     std::lock_guard<std::mutex> lock(_lock);
+    if (!_config.Enable)
+        return;
+
     CaioPlayerState& state = _playerStates[target->GetGUID().GetCounter()];
 
     std::string baseHeader = "S" + _config.Prefix + "\t";
@@ -294,6 +334,9 @@ void CaioService::ForceResetAll(AccountTypes minSecurity)
 bool CaioService::AddAddon(std::string const& addonName, std::string const& addonFile, AccountTypes security)
 {
     std::lock_guard<std::mutex> lock(_lock);
+    if (!_config.Enable)
+        return false;
+
     for (CaioAddon const& addon : _addons)
         if (addon.Name == addonName)
             return false;
@@ -313,6 +356,9 @@ bool CaioService::AddAddon(std::string const& addonName, std::string const& addo
 bool CaioService::AddAddonIfMissing(std::string const& addonName, std::string const& addonFile, AccountTypes security)
 {
     std::lock_guard<std::mutex> lock(_lock);
+    if (!_config.Enable)
+        return false;
+
     auto const it = std::find_if(_addons.begin(), _addons.end(), [&addonName](CaioAddon const& addon) { return addon.Name == addonName; });
 
     if (it != _addons.end())
@@ -345,6 +391,9 @@ bool CaioService::RemoveAddon(std::string const& addonName)
 bool CaioService::ReloadAddons()
 {
     std::lock_guard<std::mutex> lock(_lock);
+    if (!_config.Enable)
+        return false;
+
     std::vector<CaioAddon> reloaded;
     reloaded.reserve(_addons.size());
 

@@ -46,6 +46,7 @@ CAIO.Handle(player, "CAIO", "ForceReset")
 ```
 
 ### Behavior
+- `CAIO.Enable` (default `1`) is the module's switch for a whole realm. Off means no addon file is loaded or sent, no handler is registered or run, and no message is sent or answered, so a client keeps no CAIO feature: an addon is what registers the slash command it serves. The `.caio` commands stay and report that the module is off.
 - CAIO looks for `data/caio_client_scripts` folders inside modules and expects client scripts to be available under the server `CAIO.ClientScriptPath` (default: `caio_client_scripts` in your server working directory, typically `env/dist/bin/caio_client_scripts`).
 - At runtime the server will read addon files from that path and send them to clients during the CAIO init handshake.
 

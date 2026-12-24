@@ -44,6 +44,7 @@ struct CaioPlayerState
 
 struct CaioConfig
 {
+    bool Enable = true;
     std::string Prefix = "CAIO";
     std::string ClientScriptPath = "caio_client_scripts";
     uint32 MaxParts = 4;
@@ -79,6 +80,7 @@ public:
     }
 
     void ReloadFromConfig();
+    bool IsEnabled();
     void OnPlayerUpdate(Player* player, uint32 diff);
     void OnLogout(Player* player);
     bool HandleAddonMessage(Player* sender, uint32 type, std::string& msg, Player* receiver);

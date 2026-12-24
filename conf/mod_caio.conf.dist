@@ -4,6 +4,15 @@
 # CAIO configuration
 ########################################
 #
+#    CAIO.Enable
+#        Description: Whether this realm serves CAIO at all. Off means no addon
+#                     file is loaded or sent, no handler is registered or run, and
+#                     no message is sent or answered, so a client that is served
+#                     no addon keeps no CAIO feature: an addon is what registers
+#                     the slash command it serves. The `.caio` commands stay, and
+#                     report that the module is off instead of pretending to send.
+#        Default:     1
+#
 #    CAIO.Prefix
 #        Description: Message prefix used by the AIO wire protocol.
 #        Default:     "AIO"
@@ -43,6 +52,7 @@
 #        Default:     0
 #
 
+CAIO.Enable = 1
 CAIO.Prefix = "CAIO"
 CAIO.ClientScriptPath = "caio_client_scripts"
 CAIO.MaxParts = 4
