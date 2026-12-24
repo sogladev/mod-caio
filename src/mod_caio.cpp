@@ -299,7 +299,8 @@ void CaioService::SendSimple(Player* target, std::string const& payload)
     else
         ++state.MessageIdIndex;
 
-    auto parts = static_cast<uint16>(std::ceil((shortLen + 4.0) / 2600.0));
+    uint32 const chunkSize = 2600 - static_cast<uint32>(baseHeader.size()) - 6;
+    auto parts = static_cast<uint16>((payload.size() + chunkSize - 1) / chunkSize);
     std::string messageIdEnc = Encode2(messageId);
     std::string partsEnc = Encode2(parts);
 
@@ -310,8 +311,8 @@ void CaioService::SendSimple(Player* target, std::string const& payload)
         message += messageIdEnc;
         message += partsEnc;
         message += Encode2(partId);
-        message += payload.substr(cursor, 2600);
-        cursor += 2600;
+        message += payload.substr(cursor, chunkSize);
+        cursor += chunkSize;
         SendAddonPacket(target, message);
     }
 }
