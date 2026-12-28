@@ -1,6 +1,6 @@
 # mod-caio
 
-CAIO is server-client communication system, based on [Rochet2's AIO](https://github.com/Rochet2/AIO), that enables Lua client addons to communicate with C++ handlers in AzerothCore. CAIO enables sending Lua addons and data from server to client and vice versa, while providing C++ handler bindings for server-side logic.
+CAIO is a server-client communication system, based on [Rochet2's AIO](https://github.com/Rochet2/AIO), that enables Lua client addons to communicate with C++ handlers in AzerothCore. CAIO enables sending Lua addons and data from server to client and vice versa, while providing C++ handler bindings for server-side logic.
 
 ## About
 CAIO keeps the same client-side behavior as AIO: client-side addons and scripts send and receive messages, addons are cached on the client, and full addon code is executed on the client.
@@ -11,10 +11,29 @@ This may be able to run alongside AIO (with [mod-ale](https://github.com/azeroth
 
 
 ## Installation
-- Make sure you are running an AzerothCore server.
-- Copy the `CAIO_Client` to your WoW installation folder `Interface/AddOns/`.
-- Install CAIO server-side components into your AzerothCore server. Configure the module per its docs. Server-side handlers must be implemented in C++.
+- Make sure you are running an AzerothCore 3.3.5a server.
+- Copy the `CAIO_Client` folder to your WoW installation's `Interface/AddOns/` directory.
+- Place `mod-caio` under the core's `modules/` directory and rebuild the core.
+- Configure the module in `conf/mod_caio.conf` (see [Configuration](#configuration)) and prepare any client scripts under `CAIO.ClientScriptPath` (see [Preparing client scripts](#preparing-client-scripts-recommended)).
+- Server-side handlers must be implemented in C++ (see [Server-side C++ API](#server-side-c-api) and `examples/mod-caio-hello-world/`).
 - See configuration settings in `CAIO.lua` (client only). Adjust `CAIO_ENABLE_PCALL` and `CAIO_ENABLE_DEBUG_MSGS` while developing to aid debugging.
+
+## Configuration
+
+The module reads its settings from `conf/mod_caio.conf`:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `CAIO.Enable` | `1` | Module switch for the whole realm. At `0`, no addon is served, no handler runs and no message is sent. |
+| `CAIO.Prefix` | `"CAIO"` | Addon chat-message prefix used on the wire. |
+| `CAIO.ClientScriptPath` | `"caio_client_scripts"` | Directory the server loads addon files from, relative to the worldserver working directory. |
+| `CAIO.MaxParts` | `4` | Maximum parts accepted for one split client message. |
+| `CAIO.InitTimeoutMs` | `5000` | Cooldown between client init handshakes. |
+| `CAIO.BufferTimeoutMs` | `30000` | Time before an incomplete split message is dropped. |
+| `CAIO.ErrorTimeoutMs` | `5000` | Cooldown between client error reports. |
+| `CAIO.MaxCacheSize` | `1000` | Maximum number of addons a client keeps in its local cache. |
+| `CAIO.Obfuscate` | `0` | Minify addon Lua with LuaSrcDiet before sending it. |
+| `CAIO.Compress` | `0` | Compress addon code with lualzw before sending it. |
 
 ## Commands
 Client-side: use `/CAIO help`. Server-side: use `.caio help` (`.caio version` is GM-only; all other subcommands are administrator-only).
@@ -44,24 +63,32 @@ CAIO keeps CAIO's safety principles: messaging limits, pcall-protected handlers,
 - Do check the CAIO settings and tweak them to your needs for both client and server respectively. This is important to fend off bad users and make things work better with your setup.
 
 ## Handlers
-CAIO routes incoming messages to C++ handlers registered by AzerothCore modules. Client-side Lua handler registration remains supported. CAIO does not support registering server-side handlers using Lua - implement server handlers in C++ (see module docs).
+CAIO routes incoming messages to C++ handlers registered by AzerothCore modules. Client-side Lua handler registration remains supported. CAIO does not support registering server-side handlers using Lua - implement server handlers in C++.
 
-```lua
--- Force reload of player UI
--- Displays a message that UI is being force reloaded and reloads UI when player
--- clicks anywhere in his screen.
-CAIO.Handle(player, "CAIO", "ForceReload")
+A client addon sends a message with `CAIO.Msg():Add('SCRIPT', 'Handler', ...):Send()` and registers handlers for messages coming from the server with `CAIO.AddHandlers('SCRIPT', { Handler = function(player, ...) ... end })`. On the server, a handler is a `std::function<void(Player*, LuaVal const&)>` callback that reads the block arguments with `sCaioService.GetBlockArg(block, index)` and replies or pushes with `sCaioService.Send(...)`.
 
--- Force reset of player UI
--- Resets CAIO addon saved variables and displays a message that UI is being force
--- reloaded and reloads UI when player clicks anywhere in his screen.
-CAIO.Handle(player, "CAIO", "ForceReset")
+```cpp
+#include "mod_caio.h"
+
+void HandlePing(Player* player, LuaVal const& block)
+{
+    LuaVal const& text = sCaioService.GetBlockArg(block, 1);
+    if (!text.isstring())
+        return;
+
+    sCaioService.Send(player, "EXAMPLE", "Pong", LuaVal::string(text.str()));
+}
+
+// OnAfterConfigLoad:
+sCaioService.RegisterHandlersIfMissing({
+    { "EXAMPLE", "Ping", HandlePing },
+});
 ```
 
 ### Behavior
 - `CAIO.Enable` (default `1`) is the module's switch for a whole realm. Off means no addon file is loaded or sent, no handler is registered or run, and no message is sent or answered, so a client keeps no CAIO feature: an addon is what registers the slash command it serves. The `.caio` commands stay and report that the module is off.
-- CAIO looks for `data/caio_client_scripts` folders inside modules and expects client scripts to be available under the server `CAIO.ClientScriptPath` (default: `caio_client_scripts` in your server working directory, typically `env/dist/bin/caio_client_scripts`).
-- At runtime the server will read addon files from that path and send them to clients during the CAIO init handshake.
+- Modules keep their client Lua under `data/caio_client_scripts/`; CAIO expects the prepared files under the server `CAIO.ClientScriptPath` (default: `caio_client_scripts` in your server working directory, typically `env/dist/bin/caio_client_scripts`).
+- At runtime the server reads addon files from that path and sends them to clients during the CAIO init handshake.
 
 ### Preparing client scripts (recommended)
 Use the helper script included in this module to prepare/minify client scripts before deployment.
@@ -82,10 +109,25 @@ happened to run the command, and the worldserver keeps reading its own copy.
 
 Place the prepared files under your server runtime `CAIO.ClientScriptPath` (default `env/dist/bin/caio_client_scripts`) so the server can load and send them to clients. If you run `worldserver` from a different working directory, update `CAIO.ClientScriptPath` in `conf/mod_caio.conf` to the correct path.
 
-## API
-Client-side CAIO preserves the expected AIO API. It retains server-side LUA functions, but are unavailable.
+## Server-side C++ API
 
-For example scripts see the Examples folder. Example files are named according to where they execute. Client-side Lua examples are included. Server-side logic must be implemented as C++ handlers in AzerothCore modules — CAIO does not support server-side Lua handlers.
+Include `mod_caio.h` and drive the service from a module's `OnAfterConfigLoad` hook:
+
+- `sCaioService.RegisterHandlersIfMissing({ {"SCRIPT_KEY", "HandlerKey", Handler} })` registers an inbound handler. Registering an existing key is a no-op with `IfMissing`; plain `RegisterHandlers` refuses the duplicate and returns `false`.
+- `sCaioService.AddAddonIfMissing("AddonName", "AddonFile.lua", SEC_PLAYER)` registers a client addon file loaded from `CAIO.ClientScriptPath`.
+- `sCaioService.Send(player, "SCRIPT_KEY", "HandlerKey", LuaVal::string("..."), ...)` sends up to eight arguments to one player. There is no broadcast helper: iterate `sWorldSessionMgr->GetAllSessions()` and call `Send` for each online player.
+- A handler has the signature `void Handler(Player* player, LuaVal const& block)`. Read arguments by 1-based index with `sCaioService.GetBlockArg(block, index)` and validate their types and ranges before using them.
+
+`examples/mod-caio-hello-world/` is a complete module showing a client addon, a server handler, and a server-to-client `Send`.
+
+## Using with mod-n8n-bridge
+
+`mod-caio` pairs with [mod-n8n-bridge](https://github.com/sogladev/mod-n8n-bridge): an n8n workflow pushes an inbound `event` frame to the worldserver, a small glue module handles it with `sN8NBridge.RegisterHandler(...)`, and `sCaioService.Send(...)` forwards it to a CAIO client addon. The [live notice walkthrough](https://sogladev.github.io/articles/azerothcore-n8n-caio) includes the complete glue module, client script and importable workflow.
+
+## API
+The block below documents the client-side Lua API inherited from AIO. Server-side Lua functions from AIO are not available in CAIO; implement server logic in C++ instead.
+
+For a complete module example see `examples/mod-caio-hello-world/`; server-side logic must be implemented as C++ handlers in AzerothCore modules.
 
 Note: C++ handlers (registered via `RegisterHandlers` / `RegisterHandlersIfMissing`) — and optionally any addon registration calls such as `AddAddonIfMissing` — should be performed from the `OnAfterConfigLoad` hook (see the example module). Any client-side Lua file referenced by an addon must be present under the directory configured by the `CAIO.ClientScriptPath` option.
 
