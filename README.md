@@ -248,3 +248,6 @@ Note: CAIO Client is pinned to AIO upstream commit [cd444d97736168ab91bb1621f4bd
 - Rocket2 < https://github.com/Rochet2 >
 - MellianStudios < https://github.com/MellianStudios >
 
+## License
+
+GNU General Public License v2 or later, see [LICENSE](LICENSE).
