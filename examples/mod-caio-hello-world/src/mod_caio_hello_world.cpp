@@ -1,6 +1,9 @@
+#include "Chat.h"
 #include "Log.h"
+#include "Player.h"
 #include "WorldScript.h"
 #include "mod_caio.h"
+#include <string>
 
 constexpr char const* ADDON_NAME = "HelloWorld";
 constexpr char const* ADDON_FILE = "RunHelloFirst.lua";
@@ -39,4 +42,3 @@ void Addmod_caio_hello_worldScripts()
 {
     new CaioHelloWorldWorldScript();
 }
-

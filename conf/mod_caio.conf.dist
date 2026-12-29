@@ -6,51 +6,63 @@
 #
 #    CAIO.Enable
 #        Description: Whether this realm serves CAIO at all. Off means no addon
-#                     file is loaded or sent, no handler is registered or run, and
-#                     no message is sent or answered, so a client that is served
-#                     no addon keeps no CAIO feature: an addon is what registers
-#                     the slash command it serves. The `.caio` commands stay, and
-#                     report that the module is off instead of pretending to send.
+#                     is served or sent, no handler runs, and no message is sent
+#                     or answered, so a client that is served no addon keeps no
+#                     CAIO feature: an addon is what registers the slash command
+#                     it serves. Registrations made while off are kept for when
+#                     it is enabled. The `.caio` commands stay, and report that
+#                     the module is off instead of pretending to send.
 #        Default:     1
 #
 #    CAIO.Prefix
-#        Description: Message prefix used by the AIO wire protocol.
-#        Default:     "AIO"
+#        Description: Message prefix used by the CAIO wire protocol.
+#        Range:       1-15 characters
+#        Default:     "CAIO"
+#        Note:        Values outside that range are rejected and the default is used.
 #
 #    CAIO.ClientScriptPath
 #        Description: Path where server-side client addon files are loaded from.
-#                     If CAIO_ENABLE_LUASRCDIET is enabled in CMake, this should
-#                     point to CAIO_LUASRCDIET_OUTPUT_DIR.
 #        Default:     "caio_client_scripts"
 #
 #    CAIO.MaxParts
 #        Description: Maximum number of long-message parts accepted from client.
+#        Range:       2-64
 #        Default:     4
+#        Note:        Values outside that range are rejected and the default is used.
 #
 #    CAIO.InitTimeoutMs
-#        Description: Cooldown between accepted AIO Init calls per player.
+#        Description: Cooldown between accepted CAIO Init calls per player.
+#        Range:       1-4294967295
 #        Default:     5000
+#        Note:        0 is rejected and the default is used.
 #
 #    CAIO.BufferTimeoutMs
 #        Description: Time after which unfinished multipart buffers are discarded.
+#        Range:       1-4294967295
 #        Default:     30000
+#        Note:        0 is rejected and the default is used.
 #
 #    CAIO.ErrorTimeoutMs
-#        Description: Cooldown for processing repeated AIO Error callbacks.
+#        Description: Cooldown for processing repeated CAIO Error callbacks.
+#        Range:       1-4294967295
 #        Default:     5000
+#        Note:        0 is rejected and the default is used.
 #
 #    CAIO.MaxCacheSize
 #        Description: Maximum number of addon cache entries accepted per init.
+#        Range:       1-4294967295
 #        Default:     1000
+#        Note:        0 is rejected and the default is used.
 #
 #    CAIO.Obfuscate
-#        Description: Source-minifies addon content before sending.
+#        Description: Minifies addon Lua content with the bundled minifier before sending.
 #        Default:     0
 #
 #    CAIO.Compress
-#        Description: LZW-compresses addon content before sending. Disabled:
-#                     LZW output is binary and CAIO messages cannot carry NUL
-#                     bytes, so compressed payloads are truncated on the client.
+#        Description: Unsupported. LZW output is binary and CAIO messages cannot
+#                     carry NUL bytes, so compressed payloads are truncated on
+#                     the client. Setting this to 1 logs an error and leaves
+#                     addon content uncompressed.
 #        Default:     0
 #
 

@@ -13,6 +13,8 @@ namespace Serializer
     typedef std::vector<LuaVal> TABLES;
     typedef std::unordered_map<LuaVal, unsigned int, LuaVal::LuaValHasher> MEMO;
     typedef std::stringstream ACC;
+    constexpr unsigned int MAX_NESTING_DEPTH = 64;
+    constexpr std::string::size_type MAX_INPUT_SIZE = 64 * 1024;
 
     // sprintf is ~50% faster than other solutions
     inline std::string tostring(double const d)
@@ -37,7 +39,7 @@ namespace Serializer
     bool is_digit(char c);
     char strat(std::string const& string, std::string::size_type i);
     LuaVal expect_number(std::string const& string, size_t& start);
-    LuaVal expect_object(std::string const& string, size_t& i, TABLES& tables);
+    LuaVal expect_object(std::string const& string, size_t& i, TABLES& tables, unsigned int depth);
 } // namespace Serializer
 
 LuaVal const LuaVal::nil(TNIL);
@@ -293,9 +295,12 @@ LuaVal LuaVal::loads(std::string const& string, std::string* errmsg)
 {
     try
     {
+        if (string.size() > Serializer::MAX_INPUT_SIZE)
+            throw smallfolk_exception("loads input too large");
+
         Serializer::TABLES tables;
         size_t i = 0;
-        return Serializer::expect_object(string, i, tables);
+        return Serializer::expect_object(string, i, tables, 0);
     }
     catch (smallfolk_exception const& e)
     {
@@ -580,8 +585,11 @@ LuaVal Serializer::expect_number(std::string const& string, size_t& start)
     return LuaVal::number(val);
 }
 
-LuaVal Serializer::expect_object(std::string const& string, size_t& i, Serializer::TABLES& tables)
+LuaVal Serializer::expect_object(std::string const& string, size_t& i, Serializer::TABLES& tables, unsigned int depth)
 {
+    if (depth > MAX_NESTING_DEPTH)
+        throw smallfolk_exception("expect_object at %u nesting too deep", i);
+
     static double _zero = 0.0;
 
     char cc = strat(string, i++);
@@ -590,7 +598,10 @@ LuaVal Serializer::expect_object(std::string const& string, size_t& i, Serialize
         case ' ':
         case '\t':
             // skip whitespace
-            return expect_object(string, i, tables);
+            while (i < string.size() && (string[i] == ' ' || string[i] == '\t'))
+                ++i;
+
+            return expect_object(string, i, tables, depth);
         case 't':
             return LuaVal::boolean(true);
         case 'f':
@@ -645,13 +656,13 @@ LuaVal Serializer::expect_object(std::string const& string, size_t& i, Serialize
             }
             while (true)
             {
-                LuaVal k = expect_object(string, i, tables);
+                LuaVal k = expect_object(string, i, tables, depth + 1);
                 char at = strat(string, i);
                 while (at == ' ')
                     at = strat(string, ++i);
                 if (at == ':')
                 {
-                    nt.set(k, expect_object(string, ++i, tables));
+                    nt.set(k, expect_object(string, ++i, tables, depth + 1));
                 }
                 else
                 {

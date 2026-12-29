@@ -25,15 +25,15 @@ The module reads its settings from `conf/mod_caio.conf`:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `CAIO.Enable` | `1` | Module switch for the whole realm. At `0`, no addon is served, no handler runs and no message is sent. |
-| `CAIO.Prefix` | `"CAIO"` | Addon chat-message prefix used on the wire. |
+| `CAIO.Prefix` | `"CAIO"` | Addon chat-message prefix used on the wire (1-15 characters). |
 | `CAIO.ClientScriptPath` | `"caio_client_scripts"` | Directory the server loads addon files from, relative to the worldserver working directory. |
-| `CAIO.MaxParts` | `4` | Maximum parts accepted for one split client message. |
+| `CAIO.MaxParts` | `4` | Maximum parts accepted for one split client message (2-64). |
 | `CAIO.InitTimeoutMs` | `5000` | Cooldown between client init handshakes. |
 | `CAIO.BufferTimeoutMs` | `30000` | Time before an incomplete split message is dropped. |
 | `CAIO.ErrorTimeoutMs` | `5000` | Cooldown between client error reports. |
 | `CAIO.MaxCacheSize` | `1000` | Maximum number of addons a client keeps in its local cache. |
-| `CAIO.Obfuscate` | `0` | Minify addon Lua with LuaSrcDiet before sending it. |
-| `CAIO.Compress` | `0` | Compress addon code with lualzw before sending it. |
+| `CAIO.Obfuscate` | `0` | Minify addon Lua with the bundled minifier before sending it. |
+| `CAIO.Compress` | `0` | Unsupported; setting `1` logs an error and addon content is sent uncompressed. |
 
 ## Commands
 Client-side: use `/CAIO help`. Server-side: use `.caio help` (`.caio version` is GM-only; all other subcommands are administrator-only).
@@ -86,7 +86,7 @@ sCaioService.RegisterHandlersIfMissing({
 ```
 
 ### Behavior
-- `CAIO.Enable` (default `1`) is the module's switch for a whole realm. Off means no addon file is loaded or sent, no handler is registered or run, and no message is sent or answered, so a client keeps no CAIO feature: an addon is what registers the slash command it serves. The `.caio` commands stay and report that the module is off.
+- `CAIO.Enable` (default `1`) is the module's switch for a whole realm. Off means no addon is served or sent, no handler runs, and no message is sent or answered, so a client keeps no CAIO feature: an addon is what registers the slash command it serves. Modules may still register handlers and addons at startup; those registrations are kept for when the module is enabled. The `.caio` commands stay and report that the module is off.
 - Modules keep their client Lua under `data/caio_client_scripts/`; CAIO expects the prepared files under the server `CAIO.ClientScriptPath` (default: `caio_client_scripts` in your server working directory, typically `env/dist/bin/caio_client_scripts`).
 - At runtime the server reads addon files from that path and sends them to clients during the CAIO init handshake.
 

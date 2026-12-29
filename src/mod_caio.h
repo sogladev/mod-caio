@@ -17,22 +17,21 @@
 
 #pragma once
 
-#include <boost/crc.hpp>
-#include "Chat.h"
 #include "Common.h"
 #include "Define.h"
+#include "ObjectGuid.h"
+#include "smallfolk.h"
+#include <cstddef>
 #include <functional>
 #include <initializer_list>
 #include <map>
 #include <mutex>
-#include "Player.h"
-#include "ScriptMgr.h"
-#include "smallfolk.h"
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
-#include "WorldSessionMgr.h"
+
+class Player;
 
 struct CaioAddon
 {
@@ -52,11 +51,11 @@ struct LongMessageBuffer
 
 struct CaioPlayerState
 {
-    bool Initialized = false;
     uint32 InitCooldownLeftMs = 0;
     uint32 ErrorCooldownLeftMs = 0;
     uint16 MessageIdIndex = 1;
     std::map<uint16, LongMessageBuffer> MessageBuffers;
+    std::size_t BufferedBytes = 0;
 };
 
 struct CaioConfig
@@ -70,10 +69,7 @@ struct CaioConfig
     uint32 ErrorTimeoutMs = 5000;
     uint32 MaxCacheSize = 1000;
     bool Obfuscate = false;
-    bool Compress = false;
 };
-
-using namespace Acore::ChatCommands;
 
 using CaioHandler = std::function<void(Player*, LuaVal const&)>;
 
@@ -133,17 +129,17 @@ private:
     bool LoadAddonCode(CaioAddon& addon) const;
     void SendHandle(Player* target, std::string_view scriptKey, std::string_view handlerKey);
 
-public:
-    static uint32 GetBlockArgCount(LuaVal const& block);
-    static LuaVal const& GetBlockArg(LuaVal const& block, uint32 argIndex);
-
-    CaioService();
-
     std::mutex _lock;
     CaioConfig _config;
     std::vector<CaioAddon> _addons;
     std::unordered_map<std::string, std::unordered_map<std::string, CaioHandler>> _handlers;
     std::unordered_map<ObjectGuid::LowType, CaioPlayerState> _playerStates;
+
+public:
+    static uint32 GetBlockArgCount(LuaVal const& block);
+    static LuaVal const& GetBlockArg(LuaVal const& block, uint32 argIndex);
+
+    CaioService();
 };
 
 #define sCaioService CaioService::Instance()

@@ -15,13 +15,82 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <algorithm>
-#include <cmath>
-#include <fstream>
-#include <limits>
-#include "lualzw.h"
-#include "lua_minify.h"
 #include "mod_caio.h"
+
+#include "Chat.h"
+#include "Config.h"
+#include "Log.h"
+#include "Player.h"
+#include "SharedDefines.h"
+#include "WorldPacket.h"
+#include "WorldSession.h"
+#include "WorldSessionMgr.h"
+#include "lua_minify.h"
+#include <algorithm>
+#include <boost/crc.hpp>
+#include <cmath>
+#include <cstddef>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <string>
+#include <utility>
+
+namespace
+{
+    constexpr uint32 MIN_MESSAGE_PARTS = 2;
+    constexpr uint32 MAX_MESSAGE_PARTS = 64;
+    constexpr std::size_t MAX_CLIENT_PAYLOAD_BYTES = 16 * 1024;
+    constexpr std::size_t MAX_PLAYER_MESSAGE_BUFFERS = 16;
+    constexpr std::size_t MAX_PLAYER_BUFFERED_BYTES = 64 * 1024;
+    constexpr uint32 MAX_BLOCK_ARG_COUNT = 15;
+
+    uint32 ReadBoundedOption(char const* key, uint32 defaultValue, uint32 minValue, uint32 maxValue)
+    {
+        uint32 const value = sConfigMgr->GetOption<uint32>(key, defaultValue);
+        if (value < minValue || value > maxValue)
+        {
+            LOG_ERROR("module", "{} = {} is outside the supported range {}..{}; using default {}", key, value, minValue, maxValue, defaultValue);
+            return defaultValue;
+        }
+
+        return value;
+    }
+
+    std::size_t BufferByteCount(LongMessageBuffer const& buffer)
+    {
+        std::size_t bytes = 0;
+        for (auto const& entry : buffer.Data)
+            bytes += entry.second.size();
+
+        return bytes;
+    }
+
+    bool IsValidAddonRelativePath(std::string const& path)
+    {
+        if (path.empty() || path.front() == '/' || path.front() == '\\')
+            return false;
+
+        if (path.size() >= 2 && path[1] == ':')
+            return false;
+
+        std::size_t start = 0;
+        while (start <= path.size())
+        {
+            std::size_t const end = path.find_first_of("/\\", start);
+            std::size_t const length = (end == std::string::npos ? path.size() : end) - start;
+            if (length == 2 && path[start] == '.' && path[start + 1] == '.')
+                return false;
+
+            if (end == std::string::npos)
+                break;
+
+            start = end + 1;
+        }
+
+        return true;
+    }
+}
 
 void CaioService::ReloadFromConfig()
 {
@@ -34,25 +103,30 @@ void CaioService::ReloadFromConfig()
     _config.Enable = sConfigMgr->GetOption<bool>("CAIO.Enable", true);
 
     _config.Prefix = sConfigMgr->GetOption<std::string>("CAIO.Prefix", "CAIO");
-    if (_config.Prefix.size() > 15)
-        _config.Prefix = _config.Prefix.substr(0, 15);
+    if (_config.Prefix.empty() || _config.Prefix.size() > 15)
+    {
+        LOG_ERROR("module", "CAIO.Prefix must be 1 to 15 characters; using default 'CAIO'");
+        _config.Prefix = "CAIO";
+    }
 
     _config.ClientScriptPath = sConfigMgr->GetOption<std::string>("CAIO.ClientScriptPath", "caio_client_scripts");
-    _config.MaxParts = std::max<uint32>(2, sConfigMgr->GetOption<uint32>("CAIO.MaxParts", 4));
-    _config.InitTimeoutMs = sConfigMgr->GetOption<uint32>("CAIO.InitTimeoutMs", 5000);
-    _config.BufferTimeoutMs = sConfigMgr->GetOption<uint32>("CAIO.BufferTimeoutMs", 30000);
-    _config.ErrorTimeoutMs = sConfigMgr->GetOption<uint32>("CAIO.ErrorTimeoutMs", 5000);
-    _config.MaxCacheSize = std::max<uint32>(1, sConfigMgr->GetOption<uint32>("CAIO.MaxCacheSize", 1000));
+    _config.MaxParts = ReadBoundedOption("CAIO.MaxParts", 4, MIN_MESSAGE_PARTS, MAX_MESSAGE_PARTS);
+    _config.InitTimeoutMs = ReadBoundedOption("CAIO.InitTimeoutMs", 5000, 1, std::numeric_limits<uint32>::max());
+    _config.BufferTimeoutMs = ReadBoundedOption("CAIO.BufferTimeoutMs", 30000, 1, std::numeric_limits<uint32>::max());
+    _config.ErrorTimeoutMs = ReadBoundedOption("CAIO.ErrorTimeoutMs", 5000, 1, std::numeric_limits<uint32>::max());
+    _config.MaxCacheSize = ReadBoundedOption("CAIO.MaxCacheSize", 1000, 1, std::numeric_limits<uint32>::max());
     _config.Obfuscate = sConfigMgr->GetOption<bool>("CAIO.Obfuscate", false);
-    _config.Compress = sConfigMgr->GetOption<bool>("CAIO.Compress", false);
+
+    if (sConfigMgr->GetOption<bool>("CAIO.Compress", false))
+        LOG_ERROR("module", "CAIO.Compress = 1 is not supported: CAIO messages cannot carry NUL bytes; leaving addon content uncompressed");
 
     if (!_config.Enable)
         LOG_INFO("module", "CAIO.Enable = 0: this realm serves no addon, runs no handler and accepts no client message.");
 }
 
-// Every entry point below is a boundary rather than a registry clear, so a reload that turns the
-// module off takes effect at once and a reload that turns it back on needs no re-registration:
-// modules register their handlers once, while the scripts are registered.
+// Registration and addon loading stay available while the module is off. The enabled checks on
+// the send/receive paths gate serving, handler execution and messages, so a reload that turns the
+// module back on needs no re-registration.
 bool CaioService::IsEnabled()
 {
     std::lock_guard<std::mutex> lock(_lock);
@@ -84,7 +158,10 @@ void CaioService::OnPlayerUpdate(Player* player, uint32 diff)
         buffer.Timer += diff;
 
         if (buffer.Timer >= _config.BufferTimeoutMs)
+        {
+            state.BufferedBytes -= BufferByteCount(buffer);
             it = state.MessageBuffers.erase(it);
+        }
         else
             ++it;
     }
@@ -107,12 +184,6 @@ bool CaioService::HandleAddonMessage(Player* sender, uint32 type, std::string& m
     std::string fullPayload;
     {
         std::lock_guard<std::mutex> lock(_lock);
-        // Swallowed while the module is off: the prefix is still CAIO's, and a client that keeps
-        // retrying its Init would otherwise have every attempt reach the chat path as a whisper
-        // no client shows.
-        if (!_config.Enable)
-            return true;
-
         std::size_t delimiter = msg.find('\t');
         if (delimiter == std::string::npos)
             return false;
@@ -120,6 +191,12 @@ bool CaioService::HandleAddonMessage(Player* sender, uint32 type, std::string& m
         std::string expectedPrefix = "C" + _config.Prefix;
         if (msg.substr(0, delimiter) != expectedPrefix)
             return false;
+
+        // Swallowed while the module is off: only CAIO's own messages are suppressed, so a client
+        // that keeps retrying its Init does not reach the chat path, while other addons' whisper
+        // traffic still passes through.
+        if (!_config.Enable)
+            return true;
 
         std::size_t metadataStart = delimiter + 1;
         if (msg.size() < metadataStart + 2)
@@ -141,14 +218,38 @@ bool CaioService::HandleAddonMessage(Player* sender, uint32 type, std::string& m
                 return true;
 
             CaioPlayerState& state = _playerStates[sender->GetGUID().GetCounter()];
-            LongMessageBuffer& buffer = state.MessageBuffers[messageId];
+            auto bufferItr = state.MessageBuffers.find(messageId);
+            if (bufferItr == state.MessageBuffers.end())
+            {
+                if (state.MessageBuffers.size() >= MAX_PLAYER_MESSAGE_BUFFERS)
+                    return true;
 
+                bufferItr = state.MessageBuffers.emplace(messageId, LongMessageBuffer()).first;
+            }
+
+            LongMessageBuffer& buffer = bufferItr->second;
             if (buffer.Parts != 0 && buffer.Parts != parts)
+            {
+                state.BufferedBytes -= BufferByteCount(buffer);
                 buffer = LongMessageBuffer();
+            }
 
+            std::string partPayload = msg.substr(metadataStart + 6);
+            auto const oldPart = buffer.Data.find(partId);
+            std::size_t const oldBytes = oldPart != buffer.Data.end() ? oldPart->second.size() : 0;
+            std::size_t const newBytes = state.BufferedBytes - oldBytes + partPayload.size();
+            if (newBytes > MAX_PLAYER_BUFFERED_BYTES)
+            {
+                if (buffer.Data.empty())
+                    state.MessageBuffers.erase(bufferItr);
+
+                return true;
+            }
+
+            buffer.Data[partId] = std::move(partPayload);
             buffer.Parts = parts;
             buffer.Timer = 0;
-            buffer.Data[partId] = msg.substr(metadataStart + 6);
+            state.BufferedBytes = newBytes;
 
             if (buffer.Data.size() < buffer.Parts)
                 return true;
@@ -162,6 +263,7 @@ bool CaioService::HandleAddonMessage(Player* sender, uint32 type, std::string& m
                 fullPayload += part->second;
             }
 
+            state.BufferedBytes -= BufferByteCount(buffer);
             state.MessageBuffers.erase(messageId);
         }
     }
@@ -176,9 +278,6 @@ bool CaioService::RegisterHandler(std::string const& scriptKey, std::string cons
         return false;
 
     std::lock_guard<std::mutex> lock(_lock);
-    if (!_config.Enable)
-        return false;
-
     auto& handlers = _handlers[scriptKey];
     if (handlers.find(handlerKey) != handlers.end())
         return false;
@@ -193,9 +292,6 @@ bool CaioService::RegisterHandlerIfMissing(std::string const& scriptKey, std::st
         return false;
 
     std::lock_guard<std::mutex> lock(_lock);
-    if (!_config.Enable)
-        return false;
-
     auto& handlers = _handlers[scriptKey];
     if (handlers.find(handlerKey) != handlers.end())
         return true;
@@ -298,7 +394,7 @@ void CaioService::SendSimple(Player* target, std::string const& payload)
     CaioPlayerState& state = _playerStates[target->GetGUID().GetCounter()];
 
     std::string baseHeader = "S" + _config.Prefix + "\t";
-    auto shortLen = static_cast<uint32>(payload.size() + _config.Prefix.size() + 4);
+    std::size_t const shortLen = payload.size() + _config.Prefix.size() + 4;
 
     if (shortLen <= 2600)
     {
@@ -310,14 +406,21 @@ void CaioService::SendSimple(Player* target, std::string const& payload)
         return;
     }
 
+    uint32 const chunkSize = 2600 - static_cast<uint32>(baseHeader.size()) - 6;
+    std::size_t const partCount = (payload.size() + chunkSize - 1) / chunkSize;
+    if (partCount < 2 || partCount > MAX_MESSAGE_ID)
+    {
+        LOG_ERROR("module", "CAIO payload of {} bytes exceeds the {} part limit; message not sent", payload.size(), MAX_MESSAGE_ID);
+        return;
+    }
+
     uint16 messageId = state.MessageIdIndex;
     if (state.MessageIdIndex >= MAX_MESSAGE_ID)
         state.MessageIdIndex = 1;
     else
         ++state.MessageIdIndex;
 
-    uint32 const chunkSize = 2600 - static_cast<uint32>(baseHeader.size()) - 6;
-    auto parts = static_cast<uint16>((payload.size() + chunkSize - 1) / chunkSize);
+    auto const parts = static_cast<uint16>(partCount);
     std::string messageIdEnc = Encode2(messageId);
     std::string partsEnc = Encode2(parts);
 
@@ -365,7 +468,8 @@ void CaioService::ForceResetAll(AccountTypes minSecurity)
 bool CaioService::AddAddon(std::string const& addonName, std::string const& addonFile, AccountTypes security)
 {
     std::lock_guard<std::mutex> lock(_lock);
-    if (!_config.Enable)
+
+    if (addonName.empty())
         return false;
 
     for (CaioAddon const& addon : _addons)
@@ -387,7 +491,8 @@ bool CaioService::AddAddon(std::string const& addonName, std::string const& addo
 bool CaioService::AddAddonIfMissing(std::string const& addonName, std::string const& addonFile, AccountTypes security)
 {
     std::lock_guard<std::mutex> lock(_lock);
-    if (!_config.Enable)
+
+    if (addonName.empty())
         return false;
 
     auto const it = std::find_if(_addons.begin(), _addons.end(), [&addonName](CaioAddon const& addon) { return addon.Name == addonName; });
@@ -422,8 +527,6 @@ bool CaioService::RemoveAddon(std::string const& addonName)
 bool CaioService::ReloadAddons()
 {
     std::lock_guard<std::mutex> lock(_lock);
-    if (!_config.Enable)
-        return false;
 
     std::vector<CaioAddon> reloaded;
     reloaded.reserve(_addons.size());
@@ -459,20 +562,23 @@ std::string CaioService::Encode2(uint16 value)
 
 void CaioService::SendAddonPacket(Player* target, std::string const& message)
 {
-    WorldPacket data(SMSG_MESSAGECHAT, static_cast<uint32>(message.size() + 30));
-    data << uint8(CHAT_MSG_WHISPER);
-    data << int32(LANG_ADDON);
-    data << target->GetGUID();
-    data << uint32(0);
-    data << target->GetGUID();
-    data << uint32(message.size() + 1);
-    data << message;
-    data << uint8(0);
-    target->GetSession()->SendPacket(&data);
+    if (!target)
+        return;
+
+    WorldSession* session = target->GetSession();
+    if (!session)
+        return;
+
+    WorldPacket data;
+    ChatHandler::BuildChatPacket(data, CHAT_MSG_WHISPER, LANG_ADDON, target->GetGUID(), target->GetGUID(), message, 0);
+    session->SendPacket(&data);
 }
 
 void CaioService::HandleClientPayload(Player* sender, std::string const& payload)
 {
+    if (payload.size() > MAX_CLIENT_PAYLOAD_BYTES)
+        return;
+
     LuaVal table = LuaVal::loads(payload);
     if (!table.istable())
         return;
@@ -552,7 +658,6 @@ void CaioService::HandleInit(Player* sender, LuaVal const& block)
             initBlock[LuaVal(6)] = addonsTable;
             initBlock[LuaVal(7)] = cacheTable;
             reply[LuaVal(1)] = initBlock;
-            state.Initialized = true;
         }
     }
 
@@ -609,6 +714,12 @@ uint32 CaioService::PrepareClientAddons(Player* player, LuaVal const& clientData
 
 bool CaioService::LoadAddonCode(CaioAddon& addon) const
 {
+    if (!IsValidAddonRelativePath(addon.File))
+    {
+        LOG_ERROR("module", "CAIO rejected addon '{}': file '{}' must be a relative path inside CAIO.ClientScriptPath", addon.Name, addon.File);
+        return false;
+    }
+
     auto ensureSeparator = [](std::string& value)
     {
         if (!value.empty() && value.back() != '/' && value.back() != '\\')
@@ -641,10 +752,7 @@ bool CaioService::LoadAddonCode(CaioAddon& addon) const
     if (_config.Obfuscate)
         content = lua_minify::minify(content);
 
-    if (_config.Compress)
-        addon.Code = std::string("C") + lualzw::compress(content);
-    else
-        addon.Code = std::string("U") + content;
+    addon.Code = std::string("U") + content;
     return true;
 }
 
@@ -663,14 +771,24 @@ uint32 CaioService::GetBlockArgCount(LuaVal const& block)
         return 0;
 
     double rawCount = argCountVal.num();
-    if (!std::isfinite(rawCount) || rawCount < 1.0 || rawCount > std::numeric_limits<uint32>::max())
+    if (!std::isfinite(rawCount) || rawCount < 1.0 || rawCount > MAX_BLOCK_ARG_COUNT || std::floor(rawCount) != rawCount)
         return 0;
 
-    auto packedCount = static_cast<uint32>(rawCount);
-    if (packedCount < 1)
-        return 0;
+    uint32 const declaredArgs = static_cast<uint32>(rawCount) - 1;
+    uint32 availableArgs = 0;
+    for (auto const& entry : block.tbl())
+    {
+        if (!entry.first.isnumber())
+            continue;
 
-    return packedCount - 1;
+        double const key = entry.first.num();
+        if (std::floor(key) != key || key < 4.0 || key > static_cast<double>(MAX_BLOCK_ARG_COUNT + 2))
+            continue;
+
+        availableArgs = std::max(availableArgs, static_cast<uint32>(key) - 3);
+    }
+
+    return std::min(declaredArgs, availableArgs);
 }
 
 LuaVal const& CaioService::GetBlockArg(LuaVal const& block, uint32 argIndex)

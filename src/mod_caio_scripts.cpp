@@ -15,10 +15,19 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <exception>
-
+#include "Chat.h"
+#include "CommandScript.h"
+#include "Log.h"
+#include "Player.h"
+#include "PlayerScript.h"
+#include "SharedDefines.h"
 #include "WorldScript.h"
+#include "WorldSessionMgr.h"
 #include "mod_caio.h"
+#include <exception>
+#include <string>
+
+using namespace Acore::ChatCommands;
 
 class CaioWorldScript : public WorldScript
 {
@@ -61,7 +70,7 @@ public:
             LOG_ERROR("module", "CAIO rejected malformed addon message from {}: unknown exception", player ? player->GetName() : "<unknown>");
         }
 
-        return true;
+        return false;
     }
 
     void OnPlayerUpdate(Player* player, uint32 diff) override
