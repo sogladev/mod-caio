@@ -34,7 +34,9 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -188,8 +190,9 @@ bool CaioService::HandleAddonMessage(Player* sender, uint32 type, std::string& m
         if (delimiter == std::string::npos)
             return false;
 
-        std::string expectedPrefix = "C" + _config.Prefix;
-        if (msg.substr(0, delimiter) != expectedPrefix)
+        std::string_view const messageView(msg);
+        std::string const expectedPrefix = "C" + _config.Prefix;
+        if (messageView.substr(0, delimiter) != std::string_view(expectedPrefix))
             return false;
 
         // Swallowed while the module is off: only CAIO's own messages are suppressed, so a client
@@ -279,7 +282,7 @@ bool CaioService::RegisterHandler(std::string const& scriptKey, std::string cons
 
     std::lock_guard<std::mutex> lock(_lock);
     auto& handlers = _handlers[scriptKey];
-    if (handlers.find(handlerKey) != handlers.end())
+    if (handlers.contains(handlerKey))
         return false;
 
     handlers.emplace(handlerKey, std::move(handler));
@@ -293,7 +296,7 @@ bool CaioService::RegisterHandlerIfMissing(std::string const& scriptKey, std::st
 
     std::lock_guard<std::mutex> lock(_lock);
     auto& handlers = _handlers[scriptKey];
-    if (handlers.find(handlerKey) != handlers.end())
+    if (handlers.contains(handlerKey))
         return true;
 
     handlers.emplace(handlerKey, std::move(handler));
@@ -472,9 +475,8 @@ bool CaioService::AddAddon(std::string const& addonName, std::string const& addo
     if (addonName.empty())
         return false;
 
-    for (CaioAddon const& addon : _addons)
-        if (addon.Name == addonName)
-            return false;
+    if (std::ranges::any_of(_addons, [&addonName](CaioAddon const& addon) { return addon.Name == addonName; }))
+        return false;
 
     CaioAddon addon;
     addon.Name = addonName;
@@ -495,7 +497,7 @@ bool CaioService::AddAddonIfMissing(std::string const& addonName, std::string co
     if (addonName.empty())
         return false;
 
-    auto const it = std::find_if(_addons.begin(), _addons.end(), [&addonName](CaioAddon const& addon) { return addon.Name == addonName; });
+    auto const it = std::ranges::find_if(_addons, [&addonName](CaioAddon const& addon) { return addon.Name == addonName; });
 
     if (it != _addons.end())
         return it->File == addonFile && it->Security == security;
@@ -515,13 +517,7 @@ bool CaioService::AddAddonIfMissing(std::string const& addonName, std::string co
 bool CaioService::RemoveAddon(std::string const& addonName)
 {
     std::lock_guard<std::mutex> lock(_lock);
-    auto const it = std::find_if(_addons.begin(), _addons.end(), [&addonName](CaioAddon const& addon) { return addon.Name == addonName; });
-
-    if (it == _addons.end())
-        return false;
-
-    _addons.erase(it);
-    return true;
+    return std::erase_if(_addons, [&addonName](CaioAddon const& addon) { return addon.Name == addonName; }) > 0;
 }
 
 bool CaioService::ReloadAddons()

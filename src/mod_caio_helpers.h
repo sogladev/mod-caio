@@ -20,30 +20,24 @@
 #include "Define.h"
 #include "ObjectGuid.h"
 #include "smallfolk.h"
+#include <charconv>
 #include <cmath>
 #include <limits>
 #include <optional>
-#include <string>
+#include <string_view>
+#include <system_error>
 
 namespace ModCaio
 {
-    static inline std::optional<uint64> ParseUnsignedDecimal(std::string const& text)
+    static inline std::optional<uint64> ParseUnsignedDecimal(std::string_view text)
     {
-        if (text.empty())
+        if (text.empty() || text.front() < '0' || text.front() > '9')
             return std::nullopt;
 
         uint64 value = 0;
-        for (char c : text)
-        {
-            if (c < '0' || c > '9')
-                return std::nullopt;
-
-            uint64 const digit = static_cast<uint64>(c - '0');
-            if (value > (std::numeric_limits<uint64>::max() - digit) / 10)
-                return std::nullopt;
-
-            value = value * 10 + digit;
-        }
+        auto const result = std::from_chars(text.data(), text.data() + text.size(), value);
+        if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+            return std::nullopt;
 
         return value;
     }
