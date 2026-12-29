@@ -14,7 +14,7 @@ This may be able to run alongside AIO (with [mod-ale](https://github.com/azeroth
 - Make sure you are running an AzerothCore 3.3.5a server.
 - Copy the `CAIO_Client` folder to your WoW installation's `Interface/AddOns/` directory.
 - Place `mod-caio` under the core's `modules/` directory and rebuild the core.
-- Configure the module in `conf/mod_caio.conf` (see [Configuration](#configuration)) and prepare any client scripts under `CAIO.ClientScriptPath` (see [Preparing client scripts](#preparing-client-scripts-recommended)).
+- Configure the module in `conf/mod_caio.conf` (see [Configuration](#configuration)) and prepare any client scripts under `CAIO.ClientScriptPath` (see [Preparing client scripts](#preparing-client-scripts-optional)).
 - Server-side handlers must be implemented in C++ (see [Server-side C++ API](#server-side-c-api) and `examples/mod-caio-hello-world/`).
 - See configuration settings in `CAIO.lua` (client only). Adjust `CAIO_ENABLE_PCALL` and `CAIO_ENABLE_DEBUG_MSGS` while developing to aid debugging.
 
@@ -90,8 +90,8 @@ sCaioService.RegisterHandlersIfMissing({
 - Modules keep their client Lua under `data/caio_client_scripts/`; CAIO expects the prepared files under the server `CAIO.ClientScriptPath` (default: `caio_client_scripts` in your server working directory, typically `env/dist/bin/caio_client_scripts`).
 - At runtime the server reads addon files from that path and sends them to clients during the CAIO init handshake.
 
-### Preparing client scripts (recommended)
-Use the helper script included in this module to prepare/minify client scripts before deployment.
+### Preparing client scripts (optional)
+This step is entirely optional. The helper script applies [LuaSrcDiet](https://luarocks.org/modules/jirutka/luasrcdiet), which compresses Lua source code by removing unnecessary characters. Unlike the original [AIO](https://github.com/sogladev/AIO/tree/master) Lua server-side (which runs [Dep_LuaSrcDiet](https://github.com/sogladev/AIO/tree/master/AIO_Server/Dep_LuaSrcDiet/README) at runtime), CAIO does this ahead of time before deployment.
 
 - Script: `modules/mod-caio/tools/run_luasrcdiet.sh` (not executable, so run it with `bash`)
 - Example: copy/minify a module's client scripts into the server install layout:
